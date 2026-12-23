@@ -1,0 +1,271 @@
+// NOCTRA: storefront + owner panel sharing one database. No npm install needed (Node 18+).
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { seed } = require('./seed');
+
+const SINGLE = !!process.env.PORT;                       // hosting platforms give one port
+const STORE_PORT = Number(process.env.PORT || process.env.STORE_PORT || 3000);
+const OWNER_PORT = Number(process.env.OWNER_PORT || 4000);
+const HOST = process.env.HOST || (SINGLE ? '0.0.0.0' : '127.0.0.1');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+
+/* ---------- database ---------- */
+const hashPassword = (pw, salt = crypto.randomBytes(16).toString('hex')) =>
+  ({ salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') });
+const checkPassword = (pw, rec) =>
+  crypto.timingSafeEqual(Buffer.from(hashPassword(pw, rec.salt).hash, 'hex'), Buffer.from(rec.hash, 'hex'));
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+let db;
+if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+else {
+  db = seed();
+  db.owner = hashPassword(process.env.OWNER_PASSWORD || 'target142');
+}
+function save() {
+  fs.writeFileSync(DB_FILE + '.tmp', JSON.stringify(db, null, 1));
+  fs.renameSync(DB_FILE + '.tmp', DB_FILE);
+}
+save();
+
+/* ---------- live updates ---------- */
+const listeners = { store: new Set(), owner: new Set() };
+function broadcast(type) {
+  for (const set of Object.values(listeners))
+    for (const res of set) res.write(`data: ${type}\n\n`);
+}
+setInterval(() => { for (const s of Object.values(listeners)) for (const r of s) r.write(': ping\n\n'); }, 25000).unref();
+
+/* ---------- helpers ---------- */
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const json = (res, status, body, headers = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
+  res.end(JSON.stringify(body));
+};
+function readBody(req, limit = 3e6) {
+  return new Promise((resolve, reject) => {
+    if (!String(req.headers['content-type']).startsWith('application/json'))
+      return reject(new HttpError(415, 'JSON required'));
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new HttpError(413, 'Too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      try { const v = JSON.parse(Buffer.concat(chunks).toString() || '{}'); if (!v || typeof v !== 'object') throw 0; resolve(v); }
+      catch { reject(new HttpError(400, 'Invalid JSON')); }
+    });
+  });
+}
+const text = (v, max, name, required = true) => {
+  const s = String(v ?? '').trim().slice(0, max);
+  if (required && !s) throw new HttpError(400, `${name} is required`);
+  return s;
+};
+const num = (v, name, max = 1e8) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max) throw new HttpError(400, `${name} must be a positive number`);
+  return Math.round(n);
+};
+
+/* ---------- auth ---------- */
+const sessions = new Map();                 // token -> expiry
+const attempts = new Map();                 // ip -> {n, until}
+const cookie = req => (/(?:^|;\s*)noctra_owner=([a-f0-9]{64})/.exec(req.headers.cookie || '') || [])[1];
+const authed = req => (sessions.get(cookie(req)) || 0) > Date.now();
+const setCookie = (req, value, age) =>
+  `noctra_owner=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}` +
+  (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+/* ---------- public API ---------- */
+const publicProduct = p => ({ id: p.id, name: p.name, category: p.category, price: p.price, compareAt: p.compareAt,
+  tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, image: p.image,
+  stock: p.stock, featured: p.featured });
+
+async function storeApi(req, res, url) {
+  if (req.method === 'GET' && url === '/api/catalog')
+    return json(res, 200, { settings: db.settings, products: db.products.filter(p => p.active).map(publicProduct) });
+
+  if (req.method === 'POST' && url === '/api/orders') {
+    const b = await readBody(req, 20000);
+    const c = b.customer || {};
+    const customer = {
+      name: text(c.name, 80, 'Name'), phone: text(c.phone, 20, 'Phone'),
+      email: text(c.email, 120, 'Email', false), address: text(c.address, 300, 'Address'),
+      city: text(c.city, 60, 'City'), pin: text(c.pin, 12, 'PIN code')
+    };
+    if (!/^\+?[\d\s-]{8,18}$/.test(customer.phone)) throw new HttpError(400, 'Enter a valid phone number');
+    if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30) throw new HttpError(400, 'Your bag is empty');
+    const wanted = new Map();
+    const items = b.items.map(i => {
+      const p = db.products.find(p => p.id === i.id && p.active);
+      if (!p) throw new HttpError(409, 'A product in your bag is no longer available');
+      const qty = num(i.qty, 'Quantity', 20);
+      if (!qty) throw new HttpError(400, 'Quantity must be at least 1');
+      wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
+      if (wanted.get(p.id) > p.stock) throw new HttpError(409, `Only ${p.stock} of ${p.name} left`);
+      const color = p.colors.find(x => x.name === i.color) || p.colors[0];
+      return { id: p.id, name: p.name, color: color.name, price: p.price, qty };
+    });
+    for (const [id, qty] of wanted) db.products.find(p => p.id === id).stock -= qty;
+    const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+    const shipping = subtotal >= db.settings.freeShippingOver ? 0 : db.settings.shippingFee;
+    const order = { id: 'NC-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: Date.now(),
+      status: 'new', customer, items, subtotal, shipping, total: subtotal + shipping, payment: 'Cash on delivery' };
+    db.orders.unshift(order); save(); broadcast('orders');
+    return json(res, 201, { id: order.id, total: order.total });
+  }
+
+  // tracking needs both the order number and the phone used, so IDs alone reveal nothing
+  if (req.method === 'POST' && url === '/api/track') {
+    const b = await readBody(req, 2000);
+    const digits = s => String(s || '').replace(/\D/g, '');
+    const o = db.orders.find(o => o.id === String(b.id || '').trim().toUpperCase() && digits(o.customer.phone) === digits(b.phone));
+    if (!o) throw new HttpError(404, 'No order matches that number and phone');
+    return json(res, 200, { id: o.id, status: o.status, total: o.total, createdAt: o.createdAt, items: o.items });
+  }
+  throw new HttpError(404, 'Not found');
+}
+
+/* ---------- owner API ---------- */
+const MODELS = ['headphones', 'watch', 'speaker', 'earbuds', 'lamp', 'glasses'];
+const STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+
+function cleanProduct(b) {
+  const colors = (Array.isArray(b.colors) ? b.colors : []).slice(0, 5)
+    .filter(c => /^#[0-9a-f]{6}$/i.test(c.hex)).map(c => ({ name: text(c.name, 30, 'Finish name'), hex: c.hex }));
+  if (!colors.length) throw new HttpError(400, 'Add at least one finish colour');
+  const image = String(b.image || '');
+  if (image && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Photo must be PNG, JPG or WebP');
+  if (image.length > 2e6) throw new HttpError(400, 'Photo must be under 1.4 MB');
+  return { name: text(b.name, 60, 'Name'), category: text(b.category, 30, 'Category'),
+    price: num(b.price, 'Price'), compareAt: num(b.compareAt || 0, 'Old price'), stock: num(b.stock, 'Stock', 1e5),
+    tagline: text(b.tagline, 100, 'Tagline', false), description: text(b.description, 700, 'Description', false),
+    model: MODELS.includes(b.model) ? b.model : 'speaker', colors, image,
+    featured: !!b.featured, active: !!b.active };
+}
+
+async function ownerApi(req, res, url) {
+  if (req.method !== 'GET' && req.headers['x-owner'] !== '1') throw new HttpError(403, 'Forbidden');
+
+  if (url === '/api/login' && req.method === 'POST') {
+    const ip = req.socket.remoteAddress;
+    const a = attempts.get(ip) || { n: 0, until: 0 };
+    if (a.until > Date.now()) throw new HttpError(429, 'Too many attempts. Try again in a few minutes');
+    const b = await readBody(req, 2000);
+    if (!checkPassword(String(b.password || ''), db.owner)) {
+      a.n++; if (a.n >= 5) { a.until = Date.now() + 5 * 60000; a.n = 0; }
+      attempts.set(ip, a);
+      throw new HttpError(401, 'Wrong password');
+    }
+    attempts.delete(ip);
+    const token = crypto.randomBytes(32).toString('hex');
+    sessions.set(token, Date.now() + 12 * 3600e3);
+    return json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(req, token, 12 * 3600) });
+  }
+
+  if (!authed(req)) throw new HttpError(401, 'Please sign in');
+
+  if (url === '/api/logout' && req.method === 'POST') {
+    sessions.delete(cookie(req));
+    return json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(req, '', 0) });
+  }
+  if (url === '/api/data' && req.method === 'GET')
+    return json(res, 200, { products: db.products, orders: db.orders, settings: db.settings });
+  if (url === '/api/events' && req.method === 'GET') return sse(req, res, 'owner');
+
+  if (url === '/api/products' && req.method === 'POST') {
+    const p = { id: 'p-' + crypto.randomBytes(5).toString('hex'), ...cleanProduct(await readBody(req)) };
+    db.products.push(p); save(); broadcast('catalog');
+    return json(res, 201, p);
+  }
+  let m = /^\/api\/products\/([\w-]+)$/.exec(url);
+  if (m) {
+    const i = db.products.findIndex(p => p.id === m[1]);
+    if (i < 0) throw new HttpError(404, 'Product not found');
+    if (req.method === 'PUT') db.products[i] = { id: m[1], ...cleanProduct(await readBody(req)) };
+    else if (req.method === 'DELETE') db.products.splice(i, 1);
+    else throw new HttpError(405, 'Not allowed');
+    save(); broadcast('catalog'); return json(res, 200, { ok: true });
+  }
+  m = /^\/api\/orders\/(NC-[A-F0-9]+)$/.exec(url);
+  if (m && req.method === 'PUT') {
+    const o = db.orders.find(o => o.id === m[1]);
+    if (!o) throw new HttpError(404, 'Order not found');
+    const { status } = await readBody(req, 2000);
+    if (!STATUSES.includes(status)) throw new HttpError(400, 'Unknown status');
+    if (o.status === 'cancelled') throw new HttpError(409, 'Cancelled orders cannot be reopened');
+    if (status === 'cancelled') // put stock back
+      for (const it of o.items) { const p = db.products.find(p => p.id === it.id); if (p) p.stock += it.qty; }
+    o.status = status; save(); broadcast('orders'); broadcast('catalog');
+    return json(res, 200, { ok: true });
+  }
+  if (url === '/api/settings' && req.method === 'PUT') {
+    const b = await readBody(req, 10000);
+    db.settings = { storeName: text(b.storeName, 30, 'Store name'), announcement: text(b.announcement, 140, 'Announcement', false),
+      heroTitle: text(b.heroTitle, 70, 'Headline'), heroText: text(b.heroText, 220, 'Intro', false),
+      shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit') };
+    save(); broadcast('catalog'); return json(res, 200, { ok: true });
+  }
+  if (url === '/api/password' && req.method === 'PUT') {
+    const b = await readBody(req, 2000);
+    if (!checkPassword(String(b.current || ''), db.owner)) throw new HttpError(400, 'Current password is wrong');
+    if (String(b.next || '').length < 8) throw new HttpError(400, 'New password needs at least 8 characters');
+    db.owner = hashPassword(String(b.next)); save();
+    const mine = cookie(req); for (const t of sessions.keys()) if (t !== mine) sessions.delete(t);
+    return json(res, 200, { ok: true });
+  }
+  throw new HttpError(404, 'Not found');
+}
+
+/* ---------- static + events ---------- */
+function sse(req, res, group) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+  res.write(': ok\n\n');
+  listeners[group].add(res);
+  req.on('close', () => listeners[group].delete(res));
+}
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+function serve(res, root, url) {
+  const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url);
+  if (!file.startsWith(root + path.sep) || !TYPES[path.extname(file)]) throw new HttpError(404, 'Not found');
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+}
+const DIR = n => path.join(__dirname, n);
+
+function app(kind) {
+  return async (req, res) => {
+    try {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Referrer-Policy', 'same-origin');
+      let url = decodeURIComponent(req.url.split('?')[0]);
+      let site = kind;
+      if (SINGLE) {
+        if (url === '/owner') { res.writeHead(301, { Location: '/owner/' }); return res.end(); }
+        if (url.startsWith('/owner/')) { site = 'owner'; url = url.slice(6); }
+      }
+      if (url.startsWith('/shared/')) return serve(res, DIR('shared'), url.slice(7));
+      if (url.startsWith('/api/')) {
+        if (site === 'owner') return await ownerApi(req, res, url);
+        if (url === '/api/events') return sse(req, res, 'store');
+        return await storeApi(req, res, url);
+      }
+      serve(res, DIR(site), url);
+    } catch (e) {
+      if (!e.status) console.error(e);
+      if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'Something went wrong' });
+    }
+  };
+}
+
+http.createServer(app('store')).listen(STORE_PORT, HOST, () => {
+  console.log(`Store:        http://localhost:${STORE_PORT}`);
+  if (SINGLE) console.log(`Owner panel:  http://localhost:${STORE_PORT}/owner/`);
+});
+if (!SINGLE) http.createServer(app('owner')).listen(OWNER_PORT, HOST, () => console.log(`Owner panel:  http://localhost:${OWNER_PORT}`));

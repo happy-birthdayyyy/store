@@ -1,0 +1,238 @@
+{
+ "settings": {
+  "storeName": "NOCTRA",
+  "announcement": "Free delivery across India on orders above ₹9,999",
+  "heroTitle": "Sound, shaped after dark.",
+  "heroText": "Objects for listening, keeping time and lighting a quiet room. Designed in small runs and built to be repaired.",
+  "shippingFee": 249,
+  "freeShippingOver": 9999
+ },
+ "products": [
+  {
+   "id": "p-halo",
+   "name": "Halo One",
+   "category": "Audio",
+   "model": "headphones",
+   "price": 24990,
+   "compareAt": 29990,
+   "stock": 18,
+   "tagline": "Over-ear wireless headphones",
+   "description": "40 mm drivers, adaptive noise cancelling and 38 hours on a charge. Memory-foam cushions swap out by hand.",
+   "colors": [
+    {
+     "name": "Champagne",
+     "hex": "#c9a878"
+    },
+    {
+     "name": "Graphite",
+     "hex": "#3a3d45"
+    },
+    {
+     "name": "Glacier",
+     "hex": "#cfd8e3"
+    }
+   ],
+   "featured": true,
+   "image": "",
+   "active": true
+  },
+  {
+   "id": "p-orbit",
+   "name": "Orbit 39",
+   "category": "Timepieces",
+   "model": "watch",
+   "price": 18490,
+   "compareAt": 0,
+   "stock": 11,
+   "tagline": "Automatic watch, 39 mm",
+   "description": "Sapphire crystal, 42-hour power reserve and 100 m water resistance on a quick-release strap.",
+   "colors": [
+    {
+     "name": "Steel",
+     "hex": "#c4c9d1"
+    },
+    {
+     "name": "Gold",
+     "hex": "#d0a85c"
+    },
+    {
+     "name": "Onyx",
+     "hex": "#2b2d33"
+    }
+   ],
+   "featured": true,
+   "image": "",
+   "active": true
+  },
+  {
+   "id": "p-pillar",
+   "name": "Pillar",
+   "category": "Audio",
+   "model": "speaker",
+   "price": 15990,
+   "compareAt": 17990,
+   "stock": 25,
+   "tagline": "Room-filling wireless speaker",
+   "description": "360-degree sound from a woven aluminium column. Pair two for stereo.",
+   "colors": [
+    {
+     "name": "Midnight",
+     "hex": "#27324a"
+    },
+    {
+     "name": "Sand",
+     "hex": "#b9a98e"
+    },
+    {
+     "name": "Graphite",
+     "hex": "#35373d"
+    }
+   ],
+   "featured": true,
+   "image": "",
+   "active": true
+  },
+  {
+   "id": "p-pebble",
+   "name": "Pebble Buds",
+   "category": "Audio",
+   "model": "earbuds",
+   "price": 8990,
+   "compareAt": 0,
+   "stock": 40,
+   "tagline": "True wireless earbuds",
+   "description": "Six microphones for clear calls, 30 hours with the case and sweat resistance for daily wear.",
+   "colors": [
+    {
+     "name": "Pearl",
+     "hex": "#e6e2da"
+    },
+    {
+     "name": "Ink",
+     "hex": "#22262f"
+    },
+    {
+     "name": "Sage",
+     "hex": "#8a9b8c"
+    }
+   ],
+   "featured": false,
+   "image": "",
+   "active": true
+  },
+  {
+   "id": "p-ember",
+   "name": "Ember Lamp",
+   "category": "Living",
+   "model": "lamp",
+   "price": 7490,
+   "compareAt": 0,
+   "stock": 9,
+   "tagline": "Dimmable table lamp",
+   "description": "Warm 2700 K light with stepless touch dimming. Runs cordless for 12 hours.",
+   "colors": [
+    {
+     "name": "Brass",
+     "hex": "#b8935a"
+    },
+    {
+     "name": "Black",
+     "hex": "#24252a"
+    },
+    {
+     "name": "Ivory",
+     "hex": "#e4dccb"
+    }
+   ],
+   "featured": false,
+   "image": "",
+   "active": true
+  },
+  {
+   "id": "p-meridian",
+   "name": "Meridian",
+   "category": "Eyewear",
+   "model": "glasses",
+   "price": 6490,
+   "compareAt": 7990,
+   "stock": 4,
+   "tagline": "Polarised round sunglasses",
+   "description": "Hand-finished titanium frame with UV400 polarised lenses. Weighs 21 grams.",
+   "colors": [
+    {
+     "name": "Gold",
+     "hex": "#c9a25e"
+    },
+    {
+     "name": "Gunmetal",
+     "hex": "#4a4e57"
+    },
+    {
+     "name": "Silver",
+     "hex": "#cdd2da"
+    }
+   ],
+   "featured": false,
+   "image": "",
+   "active": true
+  }
+ ],
+ "orders": [
+  {
+   "id": "NC-69AD9089",
+   "createdAt": 1798017399384,
+   "status": "cancelled",
+   "customer": {
+    "name": "nived A",
+    "phone": "9048658170",
+    "email": "nivedtarget@gmail.com",
+    "address": "akkunnan",
+    "city": "nilambur",
+    "pin": "679329"
+   },
+   "items": [
+    {
+     "id": "p-orbit",
+     "name": "Orbit 39",
+     "color": "Steel",
+     "price": 18490,
+     "qty": 1
+    }
+   ],
+   "subtotal": 18490,
+   "shipping": 0,
+   "total": 18490,
+   "payment": "Cash on delivery"
+  },
+  {
+   "id": "NC-853D0F86",
+   "createdAt": 1798017273863,
+   "status": "shipped",
+   "customer": {
+    "name": "nived A",
+    "phone": "9048658170",
+    "email": "nivedtarget@gmail.com",
+    "address": "akkunnan",
+    "city": "nilambur",
+    "pin": "679329"
+   },
+   "items": [
+    {
+     "id": "p-orbit",
+     "name": "Orbit 39",
+     "color": "Steel",
+     "price": 18490,
+     "qty": 1
+    }
+   ],
+   "subtotal": 18490,
+   "shipping": 0,
+   "total": 18490,
+   "payment": "Cash on delivery"
+  }
+ ],
+ "owner": {
+  "salt": "d47550d2edc4a49d9c553595ee233ffb",
+  "hash": "2c62ea0a957325c4bd35d3a6f82e3378a873d3b21db97b860d47c6fc52745e6575c12a14c1f041a073ffb56b0787a46c971921ae7abaf874f3b25cbf5a39ba6e"
+ }
+}
