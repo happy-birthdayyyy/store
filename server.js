@@ -34,25 +34,6 @@ function save() {
 const fresh = seed();
 for (const k of ['upiId', 'qrImage', 'supportPhone']) db.settings[k] ??= fresh.settings[k];
 for (const o of db.orders) if (o.status === 'new') o.status = 'pending';
-
-/* ---------- pictures are kept as files next to the database ---------- */
-const UPLOADS = path.join(DATA_DIR, 'uploads');
-fs.mkdirSync(UPLOADS, { recursive: true });
-function keepImage(value) {
-  const v = String(value || '');
-  if (/^img\/[a-f0-9]{24}\.(png|jpg|webp)$/.test(v) || /^https:\/\/[^\s"'<>]{4,600}$/.test(v)) return v;
-  const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(v);
-  if (!m) throw new HttpError(400, 'A picture must be a PNG, JPG, WebP or an https:// link');
-  const bytes = Buffer.from(m[2], 'base64');
-  if (bytes.length > 1.5e6) throw new HttpError(400, 'Each picture must be under 1.5 MB');
-  const name = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24) + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
-  fs.writeFileSync(path.join(UPLOADS, name), bytes);
-  return 'img/' + name;
-}
-for (const p of db.products) if (!p.images) { p.images = p.image ? [keepImage(p.image)] : []; delete p.image; }
-db.banners ??= db.settings.heroTitle && db.settings.heroTitle !== fresh.banners[0].title
-  ? [{ ...fresh.banners[0], title: db.settings.heroTitle, text: db.settings.heroText || '' }, ...fresh.banners.slice(1)]
-  : fresh.banners;
 save();
 
 /* ---------- live updates ---------- */
@@ -129,12 +110,12 @@ function limitOrders(req) {
 
 /* ---------- public API ---------- */
 const publicProduct = p => ({ id: p.id, name: p.name, category: p.category, price: p.price, compareAt: p.compareAt,
-  tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, images: p.images,
+  tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, image: p.image,
   stock: p.stock, featured: p.featured });
 
 async function storeApi(req, res, url) {
   if (req.method === 'GET' && url === '/api/catalog')
-    return json(res, 200, { settings: db.settings, banners: db.banners.filter(b => b.active), products: db.products.filter(p => p.active).map(publicProduct) });
+    return json(res, 200, { settings: db.settings, products: db.products.filter(p => p.active).map(publicProduct) });
 
   // checks stock and gives the exact amount BEFORE the customer is asked to pay
   if (req.method === 'POST' && url === '/api/quote') {
@@ -188,53 +169,14 @@ function cleanProduct(b) {
   const colors = (Array.isArray(b.colors) ? b.colors : []).slice(0, 5)
     .filter(c => /^#[0-9a-f]{6}$/i.test(c.hex)).map(c => ({ name: text(c.name, 30, 'Finish name'), hex: c.hex }));
   if (!colors.length) throw new HttpError(400, 'Add at least one finish colour');
-  if (Array.isArray(b.images) && b.images.length > 6) throw new HttpError(400, 'A product can have up to 6 pictures');
+  const image = String(b.image || '');
+  if (image && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Photo must be PNG, JPG or WebP');
+  if (image.length > 2e6) throw new HttpError(400, 'Photo must be under 1.4 MB');
   return { name: text(b.name, 60, 'Name'), category: text(b.category, 30, 'Category'),
     price: num(b.price, 'Price'), compareAt: num(b.compareAt || 0, 'Old price'), stock: num(b.stock, 'Stock', 1e5),
     tagline: text(b.tagline, 100, 'Tagline', false), description: text(b.description, 700, 'Description', false),
-    model: MODELS.includes(b.model) ? b.model : 'speaker', colors,
-    featured: !!b.featured, active: !!b.active,
-    images: (Array.isArray(b.images) ? b.images : []).map(keepImage) };
-}
-
-function cleanBanner(b) {
-  const link = String(b.link || '');
-  return { title: text(b.title, 70, 'Title', false), text: text(b.text, 160, 'Text', false),
-    button: text(b.button, 24, 'Button label', false), link: link.startsWith('#/') ? link.slice(0, 200) : '',
-    color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#1f5fd6', place: b.place === 'middle' ? 'middle' : 'top',
-    image: b.image ? keepImage(b.image) : '', active: !!b.active };
-}
-
-/* ---------- CSV import: rows with a known name update that product, others are added ---------- */
-const yes = v => !/^(no|false|0|hidden)$/i.test(String(v).trim());
-function importRows(rows) {
-  if (!Array.isArray(rows) || !rows.length) throw new HttpError(400, 'The file has no product rows');
-  if (rows.length > 500) throw new HttpError(400, 'Import up to 500 products at a time');
-  let added = 0, updated = 0; const errors = [];
-  rows.forEach((r, i) => {
-    try {
-      const has = k => String(r?.[k] ?? '').trim() !== '';
-      const old = db.products.find(p => p.name.toLowerCase() === String(r?.name ?? '').trim().toLowerCase());
-      const base = old || { category: '', price: '', compareAt: 0, stock: 0, tagline: '', description: '', model: 'bag',
-        colors: [{ name: 'Standard', hex: '#8a93a6' }], images: [], featured: false, active: true };
-      const next = { ...base };
-      for (const [col, key] of [['name', 'name'], ['category', 'category'], ['price', 'price'], ['old_price', 'compareAt'],
-        ['stock', 'stock'], ['tagline', 'tagline'], ['description', 'description'], ['picture', 'model']])
-        if (has(col)) next[key] = String(r[col]).trim();
-      for (const k of ['price', 'compareAt', 'stock']) if (typeof next[k] === 'string') next[k] = next[k].replace(/[₹,\s]/g, '');
-      if (next.price === '') throw new HttpError(400, 'Price is required');
-      if (has('colors')) next.colors = String(r.colors).split('|').filter(x => x.trim()).map(x => {
-        const [name, hex] = x.split(':'); return { name: name.trim(), hex: (hex || '#8a93a6').trim() };
-      });
-      if (has('image_urls')) next.images = String(r.image_urls).split('|').map(x => x.trim()).filter(Boolean);
-      if (has('featured')) next.featured = yes(r.featured);
-      if (has('visible')) next.active = yes(r.visible);
-      const clean = cleanProduct(next);
-      if (old) { Object.assign(old, clean); updated++; }
-      else { db.products.push({ id: 'p-' + crypto.randomBytes(5).toString('hex'), ...clean }); added++; }
-    } catch (e) { if (!e.status) throw e; errors.push(`Row ${i + 2}: ${e.message}`); }
-  });
-  return { added, updated, errors };
+    model: MODELS.includes(b.model) ? b.model : 'speaker', colors, image,
+    featured: !!b.featured, active: !!b.active };
 }
 
 async function ownerApi(req, res, url) {
@@ -263,34 +205,9 @@ async function ownerApi(req, res, url) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(req, '', 0) });
   }
   if (url === '/api/data' && req.method === 'GET')
-    return json(res, 200, { products: db.products, banners: db.banners, settings: db.settings,
+    return json(res, 200, { products: db.products, settings: db.settings,
       orders: db.orders.map(({ screenshot, ...o }) => ({ ...o, hasScreenshot: !!screenshot })) });
   if (url === '/api/events' && req.method === 'GET') return sse(req, res, 'owner');
-
-  if (url === '/api/import' && req.method === 'POST') {
-    const result = importRows((await readBody(req)).rows);
-    save(); broadcast('catalog');
-    return json(res, 200, result);
-  }
-  if (url === '/api/banners' && req.method === 'POST') {
-    if (db.banners.length >= 20) throw new HttpError(400, 'Keep it to 20 banners or fewer');
-    db.banners.push({ id: 'b-' + crypto.randomBytes(5).toString('hex'), ...cleanBanner(await readBody(req)) });
-    save(); broadcast('catalog'); return json(res, 201, { ok: true });
-  }
-  const bm = /^\/api\/banners\/([\w-]+)(\/up)?$/.exec(url);
-  if (bm) {
-    const i = db.banners.findIndex(b => b.id === bm[1]);
-    if (i < 0) throw new HttpError(404, 'Banner not found');
-    if (bm[2] && req.method === 'POST') { if (i > 0) [db.banners[i - 1], db.banners[i]] = [db.banners[i], db.banners[i - 1]]; }
-    else if (req.method === 'PUT') db.banners[i] = { id: bm[1], ...cleanBanner(await readBody(req)) };
-    else if (req.method === 'DELETE') db.banners.splice(i, 1);
-    else throw new HttpError(405, 'Not allowed');
-    save(); broadcast('catalog'); return json(res, 200, { ok: true });
-  }
-  if (url === '/api/announcement' && req.method === 'PUT') {
-    db.settings.announcement = text((await readBody(req, 2000)).announcement, 140, 'Announcement', false);
-    save(); broadcast('catalog'); return json(res, 200, { ok: true });
-  }
 
   if (url === '/api/products' && req.method === 'POST') {
     const p = { id: 'p-' + crypto.randomBytes(5).toString('hex'), ...cleanProduct(await readBody(req)) };
@@ -324,7 +241,9 @@ async function ownerApi(req, res, url) {
     const b = await readBody(req, 1e6);
     const qrImage = String(b.qrImage || db.settings.qrImage);
     if (qrImage.length > 7e5 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(qrImage)) throw new HttpError(400, 'QR must be an image under 500 KB');
-    db.settings = { ...db.settings, qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit') };
+    db.settings = { qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), announcement: text(b.announcement, 140, 'Announcement', false),
+      heroTitle: text(b.heroTitle, 70, 'Headline'), heroText: text(b.heroText, 220, 'Intro', false),
+      shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit') };
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
   }
   if (url === '/api/password' && req.method === 'PUT') {
@@ -345,7 +264,6 @@ function sse(req, res, group) {
   listeners[group].add(res);
   req.on('close', () => listeners[group].delete(res));
 }
-const IMAGES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 function serve(res, root, url) {
   const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url);
@@ -369,13 +287,6 @@ function app(kind) {
       if (SINGLE) {
         if (url === '/owner') { res.writeHead(301, { Location: '/owner/' }); return res.end(); }
         if (url.startsWith('/owner/')) { site = 'owner'; url = url.slice(6); }
-      }
-      const pic = /^\/img\/([a-f0-9]{24}\.(png|jpg|webp))$/.exec(url);
-      if (pic) {
-        const file = path.join(UPLOADS, pic[1]);
-        if (!fs.existsSync(file)) throw new HttpError(404, 'Not found');
-        res.writeHead(200, { 'Content-Type': IMAGES['.' + pic[2]], 'Cache-Control': 'public, max-age=31536000, immutable' });
-        return fs.createReadStream(file).pipe(res);
       }
       if (url.startsWith('/api/')) {
         if (site === 'owner') return await ownerApi(req, res, url);

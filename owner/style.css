@@ -58,12 +58,3 @@ dialog::backdrop{background:#0b0f1a99}
 .utr{font-weight:700;word-break:break-all}
 img.qr{width:180px;border-radius:10px}
 img.shot{max-width:100%;max-height:70vh;margin:auto}
-.thumb{width:42px;height:42px;object-fit:cover;border-radius:6px;float:left;margin-right:9px}
-.photos{display:flex;flex-wrap:wrap;gap:10px}
-.photos figure{width:104px}
-.photos figure.wide{width:100%}
-.photos img{width:100%;height:104px;object-fit:contain;border:1px solid var(--line);border-radius:8px}
-.photos figcaption{display:flex;justify-content:space-between;font-size:.75rem}
-.photos figcaption button{border:0;background:none;text-decoration:underline}
-.preview{width:120px;height:46px;border-radius:6px;overflow:hidden}
-.preview img{width:100%;height:100%;object-fit:cover}
