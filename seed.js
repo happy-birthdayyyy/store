@@ -1,7 +1,7 @@
 // Starting catalogue. Used only the first time (when data/db.json does not exist).
 const c = (name, hex) => ({ name, hex });
 const p = (id, name, category, model, price, compareAt, stock, tagline, description, colors, featured = false) =>
-  ({ id, name, category, model, price, compareAt, stock, tagline, description, colors, featured, image: '', active: true });
+  ({ id, name, category, model, price, compareAt, stock, tagline, description, colors, featured, images: [], active: true });
 
 const fs = require('fs');
 const path = require('path');
@@ -11,14 +11,17 @@ exports.seed = () => ({
   settings: {
     storeName: 'NEXORA',
     announcement: 'Free delivery on orders above ₹9,999',
-    heroTitle: 'Year-end deals',
-    heroText: 'Audio, watches, home and everyday picks at lower prices.',
     upiId: '9048658170@fam',
     qrImage: qr(),
     supportPhone: '',
     shippingFee: 249,
     freeShippingOver: 9999
   },
+  banners: [
+    { id: 'b-sale', place: 'top', title: 'Year-end deals', text: 'Audio, watches, home and everyday picks at lower prices.', button: 'Shop now', link: '#/', color: '#163f94', image: '', active: true },
+    { id: 'b-fashion', place: 'top', title: 'Fresh in Fashion', text: 'Shoes, backpacks and T-shirts.', button: 'See Fashion', link: '#/c/Fashion', color: '#8a2f5b', image: '', active: true },
+    { id: 'b-audio', place: 'middle', title: 'Audio picks', text: 'Headphones, speakers and earbuds.', button: 'Explore', link: '#/c/Audio', color: '#11664f', image: '', active: true }
+  ],
   products: [
     p('p-halo', 'Halo One', 'Audio', 'headphones', 24990, 29990, 18, 'Over-ear wireless headphones',
       '40 mm drivers, adaptive noise cancelling and 38 hours on a charge. Memory-foam cushions swap out by hand.',

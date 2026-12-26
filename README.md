@@ -23,3 +23,15 @@ Before going live:
 ## Your data
 Everything is in `data/db.json`. Copy it to back up. Delete it to reset to the sample store
 (this also resets the password).
+
+## Owner panel extras
+- Products > Import CSV (get the column layout from "CSV template"). Up to 500 rows; a matching name updates that product.
+- Up to 6 photos per product. The first is the main one.
+- Banners tab: top slider, middle-of-page offers and the strip at the very top.
+- Uploaded photos are saved in `data/uploads`. Back up the whole `data` folder.
+
+## Backup
+Owner panel > Products > Download backup saves products with photos, banners and settings.
+After a reset, use Restore backup. Orders and the owner password are not included.
+- Backup tab: download products (with photos) and orders, and restore them on a new or restarted server.
+  Anything changed or ordered after your last download is not in the file.
