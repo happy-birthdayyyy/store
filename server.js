@@ -30,6 +30,10 @@ function save() {
   fs.writeFileSync(DB_FILE + '.tmp', JSON.stringify(db, null, 1));
   fs.renameSync(DB_FILE + '.tmp', DB_FILE);
 }
+// fill in anything an older database is missing
+const fresh = seed();
+for (const k of ['upiId', 'qrImage', 'supportPhone']) db.settings[k] ??= fresh.settings[k];
+for (const o of db.orders) if (o.status === 'new') o.status = 'pending';
 save();
 
 /* ---------- live updates ---------- */
@@ -78,6 +82,32 @@ const setCookie = (req, value, age) =>
   `noctra_owner=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}` +
   (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
 
+/* ---------- cart ---------- */
+function priceCart(lines) {
+  if (!Array.isArray(lines) || !lines.length || lines.length > 30) throw new HttpError(400, 'Your cart is empty');
+  const wanted = new Map();
+  const items = lines.map(i => {
+    const p = db.products.find(p => p.id === i?.id && p.active);
+    if (!p) throw new HttpError(409, 'A product in your cart is no longer available');
+    const qty = num(i.qty, 'Quantity', 20);
+    if (!qty) throw new HttpError(400, 'Quantity must be at least 1');
+    wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
+    if (wanted.get(p.id) > p.stock) throw new HttpError(409, p.stock ? `Only ${p.stock} of ${p.name} left` : `${p.name} is sold out`);
+    const color = p.colors.find(x => x.name === i.color) || p.colors[0];
+    return { id: p.id, name: p.name, color: color.name, price: p.price, qty };
+  });
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const shipping = subtotal >= db.settings.freeShippingOver ? 0 : db.settings.shippingFee;
+  return { items, subtotal, shipping };
+}
+const recent = new Map();                   // ip -> order timestamps
+function limitOrders(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0];
+  const list = (recent.get(ip) || []).filter(t => t > Date.now() - 3600e3);
+  if (list.length >= 20) throw new HttpError(429, 'Too many orders from this connection. Try again later');
+  recent.set(ip, [...list, Date.now()]);
+}
+
 /* ---------- public API ---------- */
 const publicProduct = p => ({ id: p.id, name: p.name, category: p.category, price: p.price, compareAt: p.compareAt,
   tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, image: p.image,
@@ -87,8 +117,15 @@ async function storeApi(req, res, url) {
   if (req.method === 'GET' && url === '/api/catalog')
     return json(res, 200, { settings: db.settings, products: db.products.filter(p => p.active).map(publicProduct) });
 
+  // checks stock and gives the exact amount BEFORE the customer is asked to pay
+  if (req.method === 'POST' && url === '/api/quote') {
+    const { items, subtotal, shipping } = priceCart((await readBody(req, 20000)).items);
+    return json(res, 200, { items, subtotal, shipping, total: subtotal + shipping });
+  }
+
   if (req.method === 'POST' && url === '/api/orders') {
-    const b = await readBody(req, 20000);
+    limitOrders(req);
+    const b = await readBody(req, 1e6);
     const c = b.customer || {};
     const customer = {
       name: text(c.name, 80, 'Name'), phone: text(c.phone, 20, 'Phone'),
@@ -96,24 +133,18 @@ async function storeApi(req, res, url) {
       city: text(c.city, 60, 'City'), pin: text(c.pin, 12, 'PIN code')
     };
     if (!/^\+?[\d\s-]{8,18}$/.test(customer.phone)) throw new HttpError(400, 'Enter a valid phone number');
-    if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30) throw new HttpError(400, 'Your bag is empty');
-    const wanted = new Map();
-    const items = b.items.map(i => {
-      const p = db.products.find(p => p.id === i.id && p.active);
-      if (!p) throw new HttpError(409, 'A product in your bag is no longer available');
-      const qty = num(i.qty, 'Quantity', 20);
-      if (!qty) throw new HttpError(400, 'Quantity must be at least 1');
-      wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
-      if (wanted.get(p.id) > p.stock) throw new HttpError(409, `Only ${p.stock} of ${p.name} left`);
-      const color = p.colors.find(x => x.name === i.color) || p.colors[0];
-      return { id: p.id, name: p.name, color: color.name, price: p.price, qty };
-    });
-    for (const [id, qty] of wanted) db.products.find(p => p.id === id).stock -= qty;
-    const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-    const shipping = subtotal >= db.settings.freeShippingOver ? 0 : db.settings.shippingFee;
-    const order = { id: 'NC-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: Date.now(),
-      status: 'new', customer, items, subtotal, shipping, total: subtotal + shipping, payment: 'Cash on delivery' };
-    db.orders.unshift(order); save(); broadcast('orders');
+    const utr = String(b.utr || '').replace(/\s/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{8,30}$/.test(utr)) throw new HttpError(400, 'Enter the UTR / transaction ID shown in your payment app');
+    if (db.orders.some(o => o.utr === utr && o.status !== 'cancelled')) throw new HttpError(409, 'This transaction ID is already used on another order');
+    const screenshot = String(b.screenshot || '');
+    if (screenshot && (screenshot.length > 7e5 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(screenshot)))
+      throw new HttpError(400, 'That screenshot could not be read. Try another image');
+    const { items, subtotal, shipping } = priceCart(b.items);
+    if (Number(b.total) !== subtotal + shipping) throw new HttpError(409, 'Prices changed. Go back to your cart and check the new total');
+    for (const i of items) db.products.find(p => p.id === i.id).stock -= i.qty;
+    const order = { id: 'OD' + crypto.randomBytes(5).toString('hex').toUpperCase(), createdAt: Date.now(),
+      status: 'pending', customer, items, subtotal, shipping, total: subtotal + shipping, payment: 'UPI QR', utr, screenshot };
+    db.orders.unshift(order); save(); broadcast('orders'); broadcast('catalog');
     return json(res, 201, { id: order.id, total: order.total });
   }
 
@@ -123,14 +154,16 @@ async function storeApi(req, res, url) {
     const digits = s => String(s || '').replace(/\D/g, '');
     const o = db.orders.find(o => o.id === String(b.id || '').trim().toUpperCase() && digits(o.customer.phone) === digits(b.phone));
     if (!o) throw new HttpError(404, 'No order matches that number and phone');
-    return json(res, 200, { id: o.id, status: o.status, total: o.total, createdAt: o.createdAt, items: o.items });
+    return json(res, 200, { id: o.id, status: o.status, reason: o.reason || '', total: o.total, createdAt: o.createdAt, items: o.items });
   }
   throw new HttpError(404, 'Not found');
 }
 
 /* ---------- owner API ---------- */
-const MODELS = ['headphones', 'watch', 'speaker', 'earbuds', 'lamp', 'glasses'];
-const STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+const MODELS = ['headphones', 'watch', 'speaker', 'earbuds', 'lamp', 'glasses', 'phone', 'laptop', 'shoe', 'bag', 'tshirt', 'bottle'];
+// an unpaid order can only be approved or rejected, never shipped
+const NEXT = { pending: ['confirmed', 'cancelled'], confirmed: ['shipped', 'delivered', 'cancelled'],
+  shipped: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
 
 function cleanProduct(b) {
   const colors = (Array.isArray(b.colors) ? b.colors : []).slice(0, 5)
@@ -172,7 +205,8 @@ async function ownerApi(req, res, url) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(req, '', 0) });
   }
   if (url === '/api/data' && req.method === 'GET')
-    return json(res, 200, { products: db.products, orders: db.orders, settings: db.settings });
+    return json(res, 200, { products: db.products, settings: db.settings,
+      orders: db.orders.map(({ screenshot, ...o }) => ({ ...o, hasScreenshot: !!screenshot })) });
   if (url === '/api/events' && req.method === 'GET') return sse(req, res, 'owner');
 
   if (url === '/api/products' && req.method === 'POST') {
@@ -189,21 +223,25 @@ async function ownerApi(req, res, url) {
     else throw new HttpError(405, 'Not allowed');
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
   }
-  m = /^\/api\/orders\/(NC-[A-F0-9]+)$/.exec(url);
+  m = /^\/api\/orders\/((?:NC-|OD)[A-F0-9]+)\/screenshot$/.exec(url);
+  if (m && req.method === 'GET') return json(res, 200, { image: db.orders.find(o => o.id === m[1])?.screenshot || '' });
+  m = /^\/api\/orders\/((?:NC-|OD)[A-F0-9]+)$/.exec(url);
   if (m && req.method === 'PUT') {
     const o = db.orders.find(o => o.id === m[1]);
     if (!o) throw new HttpError(404, 'Order not found');
     const { status } = await readBody(req, 2000);
-    if (!STATUSES.includes(status)) throw new HttpError(400, 'Unknown status');
-    if (o.status === 'cancelled') throw new HttpError(409, 'Cancelled orders cannot be reopened');
+    if (!NEXT[o.status]?.includes(status)) throw new HttpError(409, `An order that is ${o.status} cannot be changed to ${status}`);
+    if (status === 'cancelled') o.reason = o.status === 'pending' ? 'Payment could not be verified' : 'Cancelled by the store';
     if (status === 'cancelled') // put stock back
       for (const it of o.items) { const p = db.products.find(p => p.id === it.id); if (p) p.stock += it.qty; }
     o.status = status; save(); broadcast('orders'); broadcast('catalog');
     return json(res, 200, { ok: true });
   }
   if (url === '/api/settings' && req.method === 'PUT') {
-    const b = await readBody(req, 10000);
-    db.settings = { storeName: text(b.storeName, 30, 'Store name'), announcement: text(b.announcement, 140, 'Announcement', false),
+    const b = await readBody(req, 1e6);
+    const qrImage = String(b.qrImage || db.settings.qrImage);
+    if (qrImage.length > 7e5 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(qrImage)) throw new HttpError(400, 'QR must be an image under 500 KB');
+    db.settings = { qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), announcement: text(b.announcement, 140, 'Announcement', false),
       heroTitle: text(b.heroTitle, 70, 'Headline'), heroText: text(b.heroText, 220, 'Intro', false),
       shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit') };
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
@@ -250,7 +288,6 @@ function app(kind) {
         if (url === '/owner') { res.writeHead(301, { Location: '/owner/' }); return res.end(); }
         if (url.startsWith('/owner/')) { site = 'owner'; url = url.slice(6); }
       }
-      if (url.startsWith('/shared/')) return serve(res, DIR('shared'), url.slice(7));
       if (url.startsWith('/api/')) {
         if (site === 'owner') return await ownerApi(req, res, url);
         if (url === '/api/events') return sse(req, res, 'store');

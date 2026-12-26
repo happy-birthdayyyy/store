@@ -1,0 +1,18 @@
+// Flat placeholder pictures, used until the owner uploads a real product photo.
+const K = '#23262e', S = '#c9ced8';
+const shapes = {
+  headphones: c => `<path d="M50 112V95a50 50 0 01100 0v17" fill="none" stroke="${c}" stroke-width="11"/><rect x="34" y="100" width="34" height="62" rx="15" fill="${c}"/><rect x="132" y="100" width="34" height="62" rx="15" fill="${c}"/><rect x="62" y="106" width="13" height="50" rx="6" fill="${K}"/><rect x="125" y="106" width="13" height="50" rx="6" fill="${K}"/>`,
+  watch: c => `<rect x="74" y="18" width="52" height="164" rx="14" fill="${K}"/><circle cx="100" cy="100" r="52" fill="${c}"/><circle cx="100" cy="100" r="42" fill="#152038"/><path d="M100 70v30l22 14" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="151" y="91" width="10" height="18" rx="3" fill="${c}"/>`,
+  speaker: c => `<rect x="58" y="28" width="84" height="146" rx="26" fill="${c}"/><ellipse cx="100" cy="42" rx="30" ry="7" fill="${K}"/>${[70, 86, 102, 118, 134, 150].map(y => `<path d="M68 ${y}h64" stroke="#000" stroke-opacity=".25" stroke-width="4"/>`).join('')}`,
+  earbuds: c => `<rect x="42" y="102" width="116" height="66" rx="32" fill="${c}"/><path d="M42 126h116" stroke="#000" stroke-opacity=".2" stroke-width="3"/>${[72, 128].map(x => `<circle cx="${x}" cy="52" r="19" fill="${c}"/><rect x="${x - 7}" y="58" width="14" height="40" rx="7" fill="${c}"/><circle cx="${x}" cy="52" r="8" fill="${K}"/>`).join('')}`,
+  lamp: c => `<path d="M52 92a48 52 0 0196 0z" fill="${c}"/><rect x="95" y="92" width="10" height="70" fill="${c}"/><ellipse cx="100" cy="168" rx="38" ry="10" fill="${c}"/><path d="M80 96h40l-6 12H86z" fill="#ffd36b"/>`,
+  glasses: c => `<g fill="#35527d" stroke="${c}" stroke-width="7"><circle cx="62" cy="108" r="33"/><circle cx="138" cy="108" r="33"/></g><path d="M91 98q9-9 18 0M30 102L18 78M170 102l12-24" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`,
+  phone: c => `<rect x="60" y="20" width="80" height="162" rx="16" fill="${c}"/><rect x="66" y="30" width="68" height="142" rx="8" fill="#152038"/><rect x="86" y="35" width="28" height="7" rx="3" fill="${K}"/><path d="M66 140l68-72v96a8 8 0 01-8 8H74a8 8 0 01-8-8z" fill="${c}" opacity=".45"/>`,
+  laptop: c => `<rect x="38" y="45" width="124" height="88" rx="8" fill="${c}"/><rect x="45" y="52" width="110" height="74" rx="3" fill="#152038"/><path d="M18 138h164l-8 14H26z" fill="${c}"/><rect x="84" y="138" width="32" height="5" fill="${K}" opacity=".4"/>`,
+  shoe: c => `<path d="M24 130c2-30 8-52 20-52 14 22 30 24 46 8l44 32c26 8 44 12 44 28H28z" fill="${c}"/><path d="M26 146h152c0 16-10 18-22 18H36c-10 0-12-6-10-18z" fill="${S}"/><path d="M88 96l-10 14M103 106l-10 14M118 117l-9 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+  bag: c => `<path d="M76 55a24 26 0 0148 0" fill="none" stroke="${K}" stroke-width="9"/><rect x="48" y="48" width="104" height="130" rx="34" fill="${c}"/><rect x="66" y="108" width="68" height="52" rx="12" fill="#000" opacity=".2"/><path d="M74 122h52" stroke="${S}" stroke-width="4"/>`,
+  tshirt: c => `<path d="M72 34L30 56l14 36 18-7v83h76V85l18 7 14-36-42-22c-6 18-50 18-56 0z" fill="${c}" stroke="#000" stroke-opacity=".18" stroke-width="2"/>`,
+  bottle: c => `<rect x="84" y="20" width="32" height="24" rx="5" fill="${K}"/><path d="M86 44h28v14c18 10 22 18 22 34v72a16 16 0 01-16 16H80a16 16 0 01-16-16V92c0-16 4-24 22-34z" fill="${c}"/><rect x="64" y="104" width="72" height="34" fill="#fff" opacity=".35"/>`
+};
+export const art = (type, color) => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${(shapes[type] || shapes.speaker)(color)}</svg>`);

@@ -51,3 +51,10 @@ dialog::backdrop{background:#0b0f1a99}
   .side{flex-direction:row;flex-wrap:wrap;padding:12px}
   .side h2{width:100%;padding-bottom:4px}.side .end{margin:0}
 }
+.btn.small{padding:5px 11px;font-size:.82rem}
+.btn.ok{background:#1b7a43;border-color:#1b7a43}
+.pill{display:inline-block;border-radius:99px;padding:2px 11px;font-size:.8rem;font-weight:700;background:#fff0cc;color:#7a5200;text-transform:capitalize}
+.pill.delivered{background:#dcf3e4;color:#14663a}.pill.cancelled{background:#fbe2df;color:#a52a20}
+.utr{font-weight:700;word-break:break-all}
+img.qr{width:180px;border-radius:10px}
+img.shot{max-width:100%;max-height:70vh;margin:auto}

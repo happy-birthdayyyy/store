@@ -1,331 +1,270 @@
+import { art } from './art.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => '₹' + Number(n).toLocaleString('en-IN');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clamp = v => Math.min(1, Math.max(0, v));
+const view = $('#view');
 
 async function api(url, body) {
-  const r = await fetch(url.slice(1), body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const data = await r.json();
   if (!r.ok) throw new Error(data.error);
   return data;
 }
+const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-let data = { settings: {}, products: [] }, category = 'All';
-let cart = [];
-try { cart = JSON.parse(localStorage.getItem('noctra-bag')) || []; } catch {}
-const saveCart = () => { try { localStorage.setItem('noctra-bag', JSON.stringify(cart)); } catch {} };
+let data = { settings: {}, products: [] };
+let cart = read('shop-cart', []);
+let myOrders = read('shop-orders', []);         // [{id, phone}] placed from this device
+let address = {};
+const filters = { max: 0, stock: false, deals: false, sort: 'popular' };
+
 const find = id => data.products.find(p => p.id === id);
+const picture = (p, color) => p.image || art(p.model, p.colors.find(c => c.name === color)?.hex || p.colors[0].hex);
+const off = p => p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0;
+const priceHTML = p => `<span class="price"><b>${money(p.price)}</b>${off(p) ? `<s>${money(p.compareAt)}</s><em>${off(p)}% off</em>` : ''}</span>`;
+const card = p => `<a class="item" href="#/p/${encodeURIComponent(p.id)}">
+  <img src="${picture(p)}" alt="" loading="lazy"><span class="name">${esc(p.name)}</span><small>${esc(p.tagline)}</small>${priceHTML(p)}
+  ${p.stock < 1 ? '<span class="warn">Sold out</span>' : p.stock <= 5 ? `<span class="warn">Only ${p.stock} left</span>` : ''}</a>`;
 
-/* ---------- 3D (the shop still works if WebGL is unavailable) ---------- */
-let three = null, thumbStage = null, viewer = null;
-const thumbs = new Map();
-try {
-  three = await import('./shared/models.js');
-  const c = document.createElement('canvas');
-  c.style.cssText = 'position:fixed;left:-999px;width:520px;height:520px';
-  document.body.append(c);
-  thumbStage = three.makeStage(c, { z: 8, preserve: true });
-  thumbStage.renderer.setPixelRatio(1); thumbStage.resize();
-} catch (e) { console.warn('3D unavailable', e); three = null; }
-
-const POSE = { headphones: [0.1, -0.6, 1.25], watch: [-0.15, -0.45, 1.05], speaker: [0.3, 0.3, 1.2], earbuds: [0.2, -0.3, 1.3], lamp: [0.15, 0.3, 1.2], glasses: [0.25, -0.55, 1.15] };
-function thumb(p, color = p.colors[0].hex) {
-  if (p.image) return p.image;
-  if (!three) return '';
-  const key = p.model + color;
-  if (!thumbs.has(key)) {
-    const g = three.buildModel(p.model, color), [x, y, s] = POSE[p.model] || [0, 0, 1];
-    g.rotation.set(x, y, 0); g.scale.setScalar(s);
-    thumbStage.scene.add(g);
-    thumbStage.renderer.render(thumbStage.scene, thumbStage.camera);
-    thumbs.set(key, thumbStage.renderer.domElement.toDataURL('image/png'));
-    three.disposeModel(g);
-  }
-  return thumbs.get(key);
-}
-
-/* ---------- catalogue ---------- */
-async function load() {
-  data = await api('/api/catalog');
-  const s = data.settings;
-  document.title = s.storeName;
-  $$('[data-store]').forEach(e => e.textContent = s.storeName);
-  $('#announce').textContent = s.announcement;
-  $('#heroTitle').textContent = s.heroTitle;
-  $('#heroText').textContent = s.heroText;
-  // drop bag lines that are gone or out of stock
-  cart = cart.filter(l => find(l.id)?.stock > 0);
-  cart.forEach(l => l.qty = Math.min(l.qty, find(l.id).stock));
-  saveCart(); renderFilters(); renderGrid(); renderCount();
-  if ($('#bag').classList.contains('open') && !$('#checkout')) renderBag();
-}
-function renderFilters() {
-  const cats = ['All', ...new Set(data.products.map(p => p.category))];
-  if (!cats.includes(category)) category = 'All';
-  $('#filters').innerHTML = cats.map(c => `<button aria-pressed="${c === category}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
-}
-function renderGrid() {
-  const list = data.products.filter(p => category === 'All' || p.category === category).sort((a, b) => b.featured - a.featured);
-  $('#grid').innerHTML = list.map(p => `
-    <button class="card" data-open="${esc(p.id)}">
-      ${p.stock < 1 ? '<span class="tag">Sold out</span>' : p.stock <= 5 ? `<span class="tag">Only ${p.stock} left</span>` : p.featured ? '<span class="tag">Signature</span>' : ''}
-      <span class="shot"><img src="${thumb(p)}" alt="${esc(p.name)}"></span>
-      <span class="info" style="display:block">
-        <h3>${esc(p.name)}</h3><p>${esc(p.tagline)}</p>
-        <span class="price">${money(p.price)}${p.compareAt > p.price ? `<s>${money(p.compareAt)}</s>` : ''}</span>
-      </span>
-    </button>`).join('') || '<p class="empty">Nothing here yet. New pieces are on the way.</p>';
-}
-$('#grid').addEventListener('pointermove', e => {
-  const card = e.target.closest('.card');
-  if (!card || calm || e.pointerType === 'touch') return;
-  const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-  card.style.transform = `rotateX(${(0.5 - y) * 10}deg) rotateY(${(x - 0.5) * 12}deg) translateY(-6px)`;
-  card.style.setProperty('--mx', x * 100 + '%'); card.style.setProperty('--my', y * 100 + '%');
-});
-$('#grid').addEventListener('pointerout', e => { const c = e.target.closest('.card'); if (c && !c.contains(e.relatedTarget)) c.style.transform = ''; });
-
-/* ---------- modal ---------- */
-let lastFocus;
-function openModal(html, label) {
-  closeViewer();
-  if ($('#modal').hidden) lastFocus = document.activeElement;
-  closeBag();
-  $('#modal').innerHTML = `<button class="x close" data-close aria-label="Close">×</button>${html}`;
-  $('#modal').setAttribute('aria-label', label);
-  $('#modal').hidden = $('#scrim').hidden = false;
-  document.body.style.overflow = 'hidden';
-  $('#modal .close').focus();
-}
-function closeViewer() {
-  if (!viewer) return;
-  cancelAnimationFrame(viewer.raf); three.disposeModel(viewer.group); viewer.stage.renderer.dispose(); viewer.stage.renderer.forceContextLoss(); viewer = null;
-}
-function closeAll() {
-  const wasModal = !$('#modal').hidden;
-  closeViewer(); closeBag();
-  $('#modal').hidden = $('#scrim').hidden = true;
-  document.body.style.overflow = '';
-  if (wasModal) lastFocus?.focus?.();
-}
-
-function openProduct(id) {
-  const p = find(id); if (!p) return;
-  let color = p.colors[0];
-  openModal(`<div class="product">
-    <div class="viewer">${p.image || !three ? `<img src="${thumb(p)}" alt="${esc(p.name)}">` : '<canvas></canvas><small>Drag to rotate</small>'}</div>
-    <div class="detail">
-      <h2>${esc(p.name)}</h2>
-      <div class="price">${money(p.price)}${p.compareAt > p.price ? `<s>${money(p.compareAt)}</s>` : ''}</div>
-      <p>${esc(p.description || p.tagline)}</p>
-      <div class="swatches">${p.colors.map((c, i) => `<button style="background:${esc(c.hex)}" data-i="${i}" aria-label="${esc(c.name)}" aria-pressed="${!i}"></button>`).join('')}<span id="finish">${esc(color.name)}</span></div>
-      <button class="btn" id="add" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Sold out' : 'Add to bag'}</button>
-    </div></div>`, p.name);
-
-  const canvas = $('#modal canvas');
-  if (canvas) {
-    const stage = three.makeStage(canvas, { z: 8 });
-    stage.resize();
-    const holder = new stage.THREE.Group(); stage.scene.add(holder);
-    const [x, y, s] = POSE[p.model] || [0, 0, 1];
-    viewer = { stage, group: holder, rx: x, ry: y, drag: null };
-    const paint = () => {
-      holder.children.slice().forEach(three.disposeModel);
-      const g = three.buildModel(p.model, color.hex); g.scale.setScalar(s); holder.add(g);
-    };
-    paint(); viewer.paint = paint;
-    const tick = () => {
-      if (!viewer.drag && !calm) viewer.ry += 0.006;
-      holder.rotation.set(viewer.rx, viewer.ry, 0);
-      stage.renderer.render(stage.scene, stage.camera);
-      viewer.raf = requestAnimationFrame(tick);
-    };
-    tick();
-    canvas.onpointerdown = e => { viewer.drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); };
-    canvas.onpointermove = e => {
-      if (!viewer.drag) return;
-      viewer.ry += (e.clientX - viewer.drag[0]) * 0.01;
-      viewer.rx = Math.max(-1.2, Math.min(1.2, viewer.rx + (e.clientY - viewer.drag[1]) * 0.008));
-      viewer.drag = [e.clientX, e.clientY];
-    };
-    canvas.onpointerup = canvas.onpointercancel = () => viewer.drag = null;
-  }
-  $$('#modal .swatches button').forEach(b => b.onclick = () => {
-    color = p.colors[b.dataset.i];
-    $$('#modal .swatches button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    $('#finish').textContent = color.name;
-    viewer?.paint();
-  });
-  $('#add').onclick = () => {
-    const line = cart.find(l => l.id === p.id && l.color === color.name);
-    const have = cart.filter(l => l.id === p.id).reduce((s, l) => s + l.qty, 0);
-    if (have >= Math.min(p.stock, 20)) return toast(`Only ${p.stock} of ${p.name} available`);
-    line ? line.qty++ : cart.push({ id: p.id, color: color.name, qty: 1 });
-    saveCart(); renderCount(); closeAll(); openBag();
-  };
-}
-
-/* ---------- bag + checkout ---------- */
-function totals() {
-  const sub = cart.reduce((s, l) => s + find(l.id).price * l.qty, 0);
-  const ship = sub >= data.settings.freeShippingOver ? 0 : data.settings.shippingFee;
-  return { sub, ship, total: sub + ship };
-}
-const summary = t => `<div class="sum"><span>Subtotal</span><span>${money(t.sub)}</span></div>
-  <div class="sum"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div>
-  <div class="sum total"><span>Total</span><span>${money(t.total)}</span></div>`;
-function renderCount() { $('#count').textContent = cart.reduce((s, l) => s + l.qty, 0); }
-function renderBag() {
-  const lines = cart.map((l, i) => {
-    const p = find(l.id), c = p.colors.find(c => c.name === l.color) || p.colors[0];
-    return `<div class="line"><img src="${thumb(p, c.hex)}" alt=""><div><b>${esc(p.name)}</b><small>${esc(c.name)} · ${money(p.price)}</small></div>
-      <div class="qty"><button data-q="-1" data-i="${i}" aria-label="Remove one">−</button><b>${l.qty}</b><button data-q="1" data-i="${i}" aria-label="Add one">+</button></div></div>`;
-  }).join('');
-  $('#bag').innerHTML = `<div class="bar"><h3>Your bag</h3><button class="x" data-close aria-label="Close bag">×</button></div>` +
-    (cart.length ? `${lines}<div style="margin-top:20px">${summary(totals())}<button class="btn wide" id="toCheckout">Checkout</button></div>`
-      : '<p class="empty">Your bag is empty.</p><button class="btn wide" data-close data-shop>Browse the collection</button>');
-}
-function openBag() {
-  renderBag(); const b = $('#bag');
-  b.classList.add('open'); b.inert = false; b.setAttribute('aria-hidden', 'false'); $('#scrim').hidden = false;
-  $('.x', b).focus();
-}
-function closeBag() {
-  const b = $('#bag'); if (!b.classList.contains('open')) return;
-  b.classList.remove('open'); b.inert = true; b.setAttribute('aria-hidden', 'true');
-  if ($('#modal').hidden) $('#scrim').hidden = true;
-}
-$('#bag').addEventListener('click', e => {
-  const q = e.target.closest('[data-q]');
-  if (q) {
-    const l = cart[q.dataset.i], have = cart.filter(x => x.id === l.id).reduce((s, x) => s + x.qty, 0);
-    if (q.dataset.q === '1' && have >= Math.min(find(l.id).stock, 20)) return toast('No more in stock');
-    l.qty += Number(q.dataset.q); if (l.qty < 1) cart.splice(q.dataset.i, 1);
-    saveCart(); renderCount(); renderBag();
-  }
-  if (e.target.id === 'toCheckout') checkout();
-});
-const field = (name, label, extra = '') => `<label>${label}<input name="${name}" ${extra}></label>`;
-function checkout() {
-  openModal(`<div class="form-only"><h2>Delivery details</h2><p style="color:var(--muted);margin:8px 0 18px">Pay by cash or UPI when your order arrives.</p>
-    <form id="checkout">
-      ${field('name', 'Full name', 'required autocomplete="name"')}
-      <div class="two">${field('phone', 'Phone', 'required type="tel" autocomplete="tel"')}${field('email', 'Email (optional)', 'type="email" autocomplete="email"')}</div>
-      ${field('address', 'Address', 'required autocomplete="street-address"')}
-      <div class="two">${field('city', 'City', 'required autocomplete="address-level2"')}${field('pin', 'PIN code', 'required autocomplete="postal-code"')}</div>
-      <div>${summary(totals())}</div><p class="err" role="alert"></p>
-      <button class="btn">Place order</button>
-    </form></div>`, 'Checkout');
-  $('#checkout').onsubmit = async e => {
-    e.preventDefault();
-    const btn = $('button.btn', e.target); btn.disabled = true;
-    try {
-      const o = await api('/api/orders', { customer: Object.fromEntries(new FormData(e.target)), items: cart });
-      cart = []; saveCart(); renderCount();
-      openModal(`<div class="form-only done"><h2>Order placed</h2><p>Keep this order number to track your parcel.</p><p class="code">${esc(o.id)}</p><p>${money(o.total)} due on delivery</p><button class="btn" data-close>Continue shopping</button></div>`, 'Order placed');
-    } catch (err) { $('.err', e.target).textContent = err.message; btn.disabled = false; load(); }
-  };
-}
-function track() {
-  openModal(`<div class="form-only"><h2>Track your order</h2><form id="track" style="margin-top:18px">
-    ${field('id', 'Order number', 'required placeholder="NC-1A2B3C4D"')}${field('phone', 'Phone used at checkout', 'required type="tel"')}
-    <button class="btn">Track</button></form><div id="result" style="margin-top:20px" aria-live="polite"></div></div>`, 'Track order');
-  $('#track').onsubmit = async e => {
-    e.preventDefault();
-    try {
-      const o = await api('/api/track', Object.fromEntries(new FormData(e.target)));
-      const steps = ['new', 'confirmed', 'shipped', 'delivered'], at = steps.indexOf(o.status);
-      $('#result').innerHTML = (o.status === 'cancelled' ? '<p class="err">This order was cancelled.</p>'
-        : `<div class="steps">${steps.map((s, i) => `<div class="${i <= at ? 'on' : ''}">${s === 'new' ? 'placed' : s}</div>`).join('')}</div>`) +
-        `<p>${o.items.map(i => `${i.qty} × ${esc(i.name)} (${esc(i.color)})`).join('<br>')}</p><p><b>${money(o.total)}</b></p>`;
-    } catch (err) { $('#result').innerHTML = `<p class="err">${esc(err.message)}</p>`; }
-  };
+function saveCart() {
+  write('shop-cart', cart);
+  $('#count').textContent = cart.reduce((s, l) => s + l.qty, 0);
 }
 let toastTimer;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
-
-document.addEventListener('click', e => {
-  const open = e.target.closest('[data-open]'), cat = e.target.closest('[data-cat]');
-  if (open) openProduct(open.dataset.open);
-  if (cat) { category = cat.dataset.cat; renderFilters(); renderGrid(); }
-  if (e.target.closest('[data-close]') || e.target.id === 'scrim') closeAll();
-  if (e.target.closest('[data-shop]')) $('#shop').scrollIntoView();
-});
-document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
-$('#bagBtn').onclick = openBag;
-$('#trackBtn').onclick = track;
-
-/* ---------- scroll effects + hero ---------- */
-const hero = $('#hero'), craft = $('#craft'), craftTrack = $('.track'), beats = $$('.beat');
-let heroP = 0;
-function onScroll() {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  $('#progress').style.transform = `scaleX(${clamp(scrollY / max)})`;
-  const progress = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)); };
-  heroP = progress(hero);
-  const at = heroP < 0.28 ? 0 : heroP < 0.68 ? 1 : 2;
-  beats.forEach((b, i) => { b.classList.toggle('on', i === at); b.inert = i !== at; });
-  $('.hint').style.opacity = heroP > 0.05 ? 0 : 1;
-  craftTrack.style.transform = `translateX(${-progress(craft) * Math.max(0, craftTrack.scrollWidth - innerWidth)}px)`;
+function addToCart(p, color) {
+  const have = cart.filter(l => l.id === p.id).reduce((s, l) => s + l.qty, 0);
+  if (have >= Math.min(p.stock, 20)) { toast(`Only ${p.stock} of ${p.name} available`); return false; }
+  const line = cart.find(l => l.id === p.id && l.color === color);
+  line ? line.qty++ : cart.push({ id: p.id, color, qty: 1 });
+  saveCart(); return true;
 }
-addEventListener('scroll', onScroll, { passive: true });
-addEventListener('resize', onScroll);
-const revealer = new IntersectionObserver(es => es.forEach(e => {
-  if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); }
-}), { threshold: 0.2 });
-$$('.reveal').forEach(el => revealer.observe(el));
+function totals() {
+  const sub = cart.reduce((s, l) => s + find(l.id).price * l.qty, 0);
+  const saved = cart.reduce((s, l) => { const p = find(l.id); return s + (off(p) ? (p.compareAt - p.price) * l.qty : 0); }, 0);
+  const ship = sub >= data.settings.freeShippingOver ? 0 : data.settings.shippingFee;
+  return { sub, saved, ship, total: sub + ship };
+}
+function priceBox(button = '') {
+  const t = totals();
+  return `<aside class="panel"><h2>Price details</h2>
+    <div class="sum"><span>Items</span><span>${money(t.sub)}</span></div>
+    <div class="sum"><span>Delivery</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div>
+    <div class="sum total"><span>Total amount</span><span>${money(t.total)}</span></div>
+    ${t.saved ? `<p style="color:var(--green);font-weight:700;margin-bottom:10px">You save ${money(t.saved)}</p>` : ''}${button}</aside>`;
+}
 
-if (three) {
-  const canvas = $('#heroCanvas');
-  const stage = three.makeStage(canvas, { z: 8.5 });
-  const model = three.buildModel('headphones', '#c9a878');
-  stage.scene.add(model);
-  let narrow = false;
-  const fit = () => { stage.resize(); narrow = innerWidth < 760; };
-  addEventListener('resize', fit); fit();
-  let p = 0, mx = 0, my = 0, visible = true;
-  addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; });
-  new IntersectionObserver(([e]) => visible = e.isIntersecting).observe(hero);
-  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-  const frame = time => {
-    requestAnimationFrame(frame);
-    if (!visible) return;
-    p += (heroP - p) * (calm ? 1 : 0.08);
-    const apart = smooth(0.2, 0.45, p) * (1 - smooth(0.66, 0.85, p));
-    three.explode(model, apart);
-    // model sits opposite the text: right, then left, then right
-    const side = 1 - 2 * smooth(0.18, 0.4, p) + 2 * smooth(0.6, 0.82, p);
-    model.position.x = narrow ? 0 : side * 1.55;
-    model.position.y = (narrow ? 1.25 : 0) + (calm ? 0 : Math.sin(time / 1100) * 0.07);
-    model.scale.setScalar((narrow ? 0.58 : 1.15) * (1 - apart * 0.28));
-    const turn = smooth(0.2, 0.42, p) * 0.95 + smooth(0.62, 0.92, p) * (Math.PI * 2 - 0.95);
-    model.rotation.set(0.12 + my * 0.2, -0.65 + turn + mx * 0.4, 0);
-    stage.renderer.render(stage.scene, stage.camera);
+/* ---------- pages ---------- */
+function home() {
+  const s = data.settings;
+  const deals = data.products.filter(off).sort((a, b) => off(b) - off(a)).slice(0, 6);
+  const featured = data.products.filter(p => p.featured).slice(0, 6);
+  const best = deals[0] ? off(deals[0]) : 0;
+  view.innerHTML = `<section class="banner"><div><h1>${esc(s.heroTitle)}</h1><p>${esc(s.heroText)}</p></div>${best ? `<b>Up to<br>${best}% off</b>` : ''}</section>
+    ${deals.length ? `<section class="panel section"><h2>Top deals</h2><div class="grid">${deals.map(card).join('')}</div></section>` : ''}
+    ${featured.length ? `<section class="panel section"><h2>Featured</h2><div class="grid">${featured.map(card).join('')}</div></section>` : ''}
+    <section class="panel"><h2>All products</h2><div class="grid">${data.products.map(card).join('') || '<p>No products yet.</p>'}</div></section>`;
+}
+
+function listing(category, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = data.products.filter(p => (!category || p.category === category) &&
+    words.every(w => `${p.name} ${p.category} ${p.tagline} ${p.description} ${p.colors.map(c => c.name).join(' ')}`.toLowerCase().includes(w)));
+  const title = query ? `Results for "${query}"` : category;
+  view.innerHTML = `<div class="listing"><aside class="panel filters"><h2>Filters</h2>
+      <fieldset><legend>Price</legend>${[0, 1000, 5000, 20000].map(v => `<label><input type="radio" name="max" value="${v}" ${filters.max === v ? 'checked' : ''}> ${v ? 'Under ' + money(v) : 'Any price'}</label>`).join('')}</fieldset>
+      <fieldset><legend>Availability</legend><label><input type="checkbox" name="stock" ${filters.stock ? 'checked' : ''}> In stock only</label>
+      <label><input type="checkbox" name="deals" ${filters.deals ? 'checked' : ''}> On offer</label></fieldset></aside>
+    <section class="panel"><div class="toolbar"><div><h1>${esc(title)}</h1><span class="muted" id="found"></span></div>
+      <label>Sort by <select id="sort">${[['popular', 'Featured'], ['low', 'Price: low to high'], ['high', 'Price: high to low'], ['off', 'Discount']].map(([v, l]) => `<option value="${v}" ${filters.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div class="grid" id="results"></div></section></div>`;
+  const show = () => {
+    const sorters = { popular: (a, b) => b.featured - a.featured, low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, off: (a, b) => off(b) - off(a) };
+    const list = matches.filter(p => (!filters.max || p.price < filters.max) && (!filters.stock || p.stock > 0) && (!filters.deals || off(p))).sort(sorters[filters.sort]);
+    $('#found').textContent = `${list.length} product${list.length === 1 ? '' : 's'}`;
+    $('#results').innerHTML = list.map(card).join('') || '<p>No products found. Try another word or clear the filters.</p>';
   };
-  requestAnimationFrame(frame);
+  view.querySelector('.listing').onchange = e => {
+    if (e.target.name === 'max') filters.max = Number(e.target.value);
+    if (e.target.name === 'stock' || e.target.name === 'deals') filters[e.target.name] = e.target.checked;
+    if (e.target.id === 'sort') filters.sort = e.target.value;
+    show();
+  };
+  show();
 }
 
-/* drifting dust motes with scroll parallax */
-const dust = $('#dust'), ctx = dust.getContext('2d');
-const motes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), z: 0.2 + Math.random() * 0.8 }));
-function drawDust(t = 0) {
-  if (dust.width !== innerWidth || dust.height !== innerHeight) { dust.width = innerWidth; dust.height = innerHeight; }
-  ctx.clearRect(0, 0, dust.width, dust.height);
-  for (const m of motes) {
-    const y = (((m.y * dust.height - scrollY * m.z * 0.25 - t * 0.006 * m.z) % dust.height) + dust.height) % dust.height;
-    ctx.fillStyle = `rgba(213,180,124,${m.z * 0.45})`;
-    ctx.beginPath(); ctx.arc(m.x * dust.width, y, m.z * 1.6, 0, 7); ctx.fill();
-  }
-  if (!calm) requestAnimationFrame(drawDust);
+let chosen = '';
+function product(id) {
+  const p = find(id);
+  if (!p) return view.innerHTML = '<div class="panel center"><h1>This product is no longer available</h1><a class="btn" href="#/">Go to home</a></div>';
+  if (!p.colors.some(c => c.name === chosen)) chosen = p.colors[0].name;
+  const similar = data.products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 5);
+  view.innerHTML = `<div class="panel section product"><img class="photo" id="photo" src="${picture(p, chosen)}" alt="${esc(p.name)}">
+    <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${priceHTML(p)}
+      <p>${totals().ship === 0 && cart.length ? 'Free delivery' : p.price >= data.settings.freeShippingOver ? 'Free delivery' : `Delivery ${money(data.settings.shippingFee)}, free above ${money(data.settings.freeShippingOver)}`}</p>
+      <div><b>Colour</b><div class="chips">${p.colors.map(c => `<button data-color="${esc(c.name)}" aria-pressed="${c.name === chosen}"><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</button>`).join('')}</div></div>
+      ${p.stock < 1 ? '<p class="warn">Sold out</p>' : p.stock <= 5 ? `<p class="warn">Hurry, only ${p.stock} left</p>` : ''}
+      <div class="actions"><button class="btn add" id="add" ${p.stock < 1 ? 'disabled' : ''}>Add to cart</button><button class="btn buy" id="buy" ${p.stock < 1 ? 'disabled' : ''}>Buy now</button></div>
+      <div><b>Description</b><p>${esc(p.description || p.tagline)}</p></div></div></div>
+    ${similar.length ? `<section class="panel"><h2>Similar products</h2><div class="grid">${similar.map(card).join('')}</div></section>` : ''}`;
+  $$('[data-color]').forEach(b => b.onclick = () => { chosen = b.dataset.color; product(id); });
+  $('#add').onclick = () => addToCart(p, chosen) && toast('Added to cart');
+  $('#buy').onclick = () => { if (cart.some(l => l.id === p.id && l.color === chosen) || addToCart(p, chosen)) location.hash = '#/checkout'; };
 }
-drawDust();
 
-await load();
-onScroll();
-// owner changes appear without refreshing
-new EventSource('api/events').onmessage = e => { if (e.data === 'catalog' || e.data === 'orders') load(); };
+const emptyCart = () => view.innerHTML = '<div class="panel center"><h1>Your cart is empty</h1><a class="btn" href="#/">Shop now</a></div>';
+function cartPage() {
+  if (!cart.length) return emptyCart();
+  view.innerHTML = `<div class="split"><section class="panel"><h2>My cart</h2>${cart.map((l, i) => {
+    const p = find(l.id);
+    return `<div class="row"><img src="${picture(p, l.color)}" alt=""><div><a href="#/p/${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><p class="muted">${esc(l.color)}</p>${priceHTML(p)}
+      <div class="qty"><button data-q="-1" data-i="${i}" aria-label="Remove one">−</button><b>${l.qty}</b><button data-q="1" data-i="${i}" aria-label="Add one">+</button><button class="remove" data-q="0" data-i="${i}">Remove</button></div></div></div>`;
+  }).join('')}</section>${priceBox('<a class="btn buy" style="display:block" href="#/checkout">Place order</a>')}</div>`;
+  $$('[data-q]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.i), l = cart[i], change = Number(b.dataset.q);
+    if (change === 1 && !addToCart(find(l.id), l.color)) return;
+    if (change === -1) l.qty--;
+    if (change === 0 || l.qty < 1) cart.splice(i, 1);
+    saveCart(); cartPage();
+  });
+}
+
+const steps = at => `<div class="steps">${['1. Address', '2. Payment', '3. Verification'].map((s, i) => `<div class="${i <= at ? 'on' : ''}">${s}</div>`).join('')}</div>`;
+const field = (name, label, extra = '') => `<label class="field">${label}<input name="${name}" value="${esc(address[name])}" ${extra}></label>`;
+function checkout() {
+  if (!cart.length) return emptyCart();
+  view.innerHTML = `<div class="split"><section class="panel">${steps(0)}<h2>Delivery address</h2><form class="fields" id="addr">
+    <div class="two">${field('name', 'Full name', 'required autocomplete="name"')}${field('phone', 'Phone number', 'required type="tel" autocomplete="tel" pattern="\\+?[\\d\\s\\-]{8,18}"')}</div>
+    ${field('address', 'House, street, area', 'required autocomplete="street-address"')}
+    <div class="two">${field('city', 'City', 'required autocomplete="address-level2"')}${field('pin', 'PIN code', 'required autocomplete="postal-code"')}</div>
+    ${field('email', 'Email (optional)', 'type="email" autocomplete="email"')}
+    <p class="err" role="alert"></p><button class="btn buy">Continue to payment</button></form></section>${priceBox()}</div>`;
+  $('#addr').onsubmit = async e => {
+    e.preventDefault();
+    address = Object.fromEntries(new FormData(e.target));
+    try { payment(await api('api/quote', { items: cart })); }
+    catch (err) { $('.err').textContent = err.message; load(); }
+  };
+}
+
+// shrink the screenshot in the browser so uploads stay small
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+  const c = Object.assign(document.createElement('canvas'), { width: img.width * k, height: img.height * k });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+
+let paying = false;
+function payment(quote) {
+  paying = true;                                // live updates must not wipe this page
+  const s = data.settings;
+  view.innerHTML = `<section class="panel">${steps(1)}<div class="pay">
+    <div class="qrbox"><p>Pay exactly</p><p class="amount">${money(quote.total)}</p><img src="${esc(s.qrImage)}" alt="UPI payment QR code">
+      <p>UPI ID: <b>${esc(s.upiId)}</b></p><button type="button" class="btn line" id="copy">Copy UPI ID</button></div>
+    <div><h2>Scan, pay, then tell us</h2><ol>
+        <li>Scan the QR with any UPI app. On this same phone, copy the UPI ID and pay to it.</li>
+        <li>Enter the amount <b>${money(quote.total)}</b> and pay.</li>
+        <li>Copy the UTR or transaction ID from your payment app and enter it below.</li></ol>
+      <form class="fields" id="paid">
+        <label class="field">UTR / transaction ID<input name="utr" required minlength="8" maxlength="30" autocomplete="off" placeholder="Usually 12 digits"></label>
+        <label class="field">Payment screenshot (optional, helps us check faster)<input type="file" name="shot" accept="image/*"></label>
+        <p class="err" role="alert"></p>
+        <div class="actions"><button class="btn buy">I have paid, submit order</button><button type="button" class="btn line" id="back">Back</button></div>
+        <p class="muted">Your order is confirmed after we check the payment.${s.supportPhone ? ` Problem paying? Call ${esc(s.supportPhone)}.` : ''}</p></form></div></div></section>`;
+  scrollTo(0, 0);
+  $('#copy').onclick = () => navigator.clipboard.writeText(s.upiId).then(() => toast('UPI ID copied'), () => toast(s.upiId));
+  $('#back').onclick = () => { paying = false; checkout(); };
+  $('#paid').onsubmit = async e => {
+    e.preventDefault();
+    const form = e.target, btn = $('.btn.buy', form); btn.disabled = true; $('.err', form).textContent = '';
+    try {
+      const file = form.elements.shot.files[0];
+      let screenshot = '';
+      if (file) screenshot = await shrink(file).catch(() => { throw new Error('That screenshot could not be read. Try another image'); });
+      const o = await api('api/orders', { customer: address, items: cart, total: quote.total, utr: form.elements.utr.value, screenshot });
+      myOrders = [{ id: o.id, phone: address.phone }, ...myOrders].slice(0, 20); write('shop-orders', myOrders);
+      cart = []; saveCart(); paying = false;
+      view.innerHTML = `<div class="panel center">${steps(2)}<h1>Payment submitted</h1><p class="code">${esc(o.id)}</p>
+        <span class="status">Waiting for verification</span><p>We will check your payment of ${money(o.total)} and then confirm the order.<br>Save this order number.</p>
+        <a class="btn" href="#/orders">View my orders</a></div>`;
+    } catch (err) { $('.err', form).textContent = err.message; btn.disabled = false; }
+  };
+}
+
+const LABEL = { pending: 'Checking your payment', confirmed: 'Order confirmed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+const orderHTML = o => `<div class="row"><div><p class="code" style="font-size:1.05rem">${esc(o.id)}</p><span class="status ${esc(o.status)}">${LABEL[o.status] || esc(o.status)}</span>
+  ${o.reason ? `<p class="warn">${esc(o.reason)}</p>` : ''}<p>${o.items.map(i => `${i.qty} × ${esc(i.name)} (${esc(i.color)})`).join('<br>')}</p>
+  <p><b>${money(o.total)}</b> <span class="muted">on ${new Date(o.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span></p></div></div>`;
+let ordersRun = 0;
+async function ordersPage() {
+  const run = ++ordersRun;
+  view.innerHTML = `<div class="split"><section class="panel"><h2>My orders</h2><div id="list"><p class="muted">Loading…</p></div></section>
+    <aside class="panel"><h2>Track another order</h2><form class="fields" id="track">
+      <label class="field">Order number<input name="id" required></label><label class="field">Phone used at checkout<input name="phone" type="tel" required></label>
+      <p class="err" role="alert"></p><button class="btn">Track</button></form></aside></div>`;
+  $('#track').onsubmit = async e => {
+    e.preventDefault();
+    try { $('#list').innerHTML = orderHTML(await api('api/track', Object.fromEntries(new FormData(e.target)))); $('.err').textContent = ''; }
+    catch (err) { $('.err').textContent = err.message; }
+  };
+  const found = await Promise.all(myOrders.map(o => api('api/track', o).catch(() => null)));
+  if (run !== ordersRun || !$('#list')) return;
+  $('#list').innerHTML = found.filter(Boolean).map(orderHTML).join('') || '<p class="muted">No orders from this device yet.</p>';
+}
+
+/* ---------- routing ---------- */
+function route() {
+  const [, page = '', ...rest] = location.hash.split('/');
+  let arg = '';
+  try { arg = decodeURIComponent(rest.join('/')); } catch {}
+  paying = false;
+  $$('#cats a').forEach(a => a.getAttribute('href') === location.hash ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (page === 'c') listing(arg, '');
+  else if (page === 's') listing('', arg);
+  else if (page === 'p') product(arg);
+  else if (page === 'cart') cartPage();
+  else if (page === 'checkout') checkout();
+  else if (page === 'orders') ordersPage();
+  else home();
+  if (page !== 's') $('#q').value = '';
+  else $('#q').value = arg;
+}
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+$('#search').onsubmit = e => {
+  e.preventDefault();
+  const q = $('#q').value.trim();
+  $('#q').blur();
+  location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/';
+};
+
+async function load() {
+  data = await api('api/catalog');
+  const s = data.settings;
+  document.title = s.storeName;
+  $$('[data-store]').forEach(e => e.textContent = s.storeName);
+  $('#support').textContent = [s.announcement, s.supportPhone && `Support: ${s.supportPhone}`].filter(Boolean).join(' · ');
+  const cats = [...new Set(data.products.map(p => p.category))];
+  $('#cats').innerHTML = cats.map(c => `<a href="#/c/${encodeURIComponent(c)}"><img src="${picture(data.products.find(p => p.category === c))}" alt="">${esc(c)}</a>`).join('');
+  $('#suggest').innerHTML = [...cats, ...data.products.map(p => p.name)].map(v => `<option value="${esc(v)}">`).join('');
+  cart = cart.filter(l => find(l.id)?.stock > 0);
+  cart.forEach(l => l.qty = Math.min(l.qty, find(l.id).stock));
+  saveCart();
+}
+// redraw after owner changes, but never while someone is typing an address or paying
+async function refresh() {
+  await load();
+  if (!paying && !/#\/(checkout|orders)/.test(location.hash)) route();
+  if (location.hash === '#/orders') ordersPage();
+}
+try {
+  await load(); route();
+  new EventSource('api/events').onmessage = refresh;
+} catch { view.innerHTML = '<p class="panel">The store could not load. Refresh the page to try again.</p>'; }

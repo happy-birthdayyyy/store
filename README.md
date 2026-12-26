@@ -1,4 +1,4 @@
-# NOCTRA store + owner panel
+# NEXORA store + owner panel
 
 ## Run it on your computer
 1. Install Node.js (18 or newer) from https://nodejs.org
@@ -16,7 +16,8 @@ Before going live:
 - Change the password (Owner panel > Settings). `target142` is short and easy to guess.
 - Use HTTPS (hosts like Render do this for you).
 - Give the `data/` folder persistent storage (`DATA_DIR` setting), or orders are lost on redeploy.
-- Payments are cash on delivery. Online payment needs a gateway such as Razorpay.
+- Payments are by UPI QR. The customer enters the transaction ID; you check your payment app,
+  then Approve or Reject in the owner panel. Change the QR under Settings.
 - Replace the sample products, prices, warranty and returns text with your real ones.
 
 ## Your data

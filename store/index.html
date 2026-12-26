@@ -3,74 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOCTRA</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<title>Store</title>
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./shared/vendor/three.module.js"}}</script>
 </head>
 <body>
-<div id="progress"></div>
-<canvas id="dust" aria-hidden="true"></canvas>
-<p id="announce"></p>
 <header>
-  <a class="logo" href="#top" data-store>NOCTRA</a>
-  <nav><a href="#shop">Shop</a><a href="#craft">Craft</a><button class="link" id="trackBtn">Track order</button></nav>
-  <button class="bag" id="bagBtn">Bag <span id="count">0</span></button>
+  <div class="bar wrap">
+    <a class="logo" href="#/" data-store></a>
+    <form id="search" role="search">
+      <input id="q" type="search" list="suggest" placeholder="Search for products, categories and more" aria-label="Search products" autocomplete="off">
+      <datalist id="suggest"></datalist>
+      <button aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+    </form>
+    <nav><a href="#/orders">My Orders</a><a href="#/cart" class="cart">Cart <span id="count">0</span></a></nav>
+  </div>
 </header>
-
-<main id="top">
-  <section id="hero">
-    <div class="pin">
-      <canvas id="heroCanvas" aria-label="3D headphones that open up as you scroll"></canvas>
-      <div class="beat on">
-        <p class="kicker">Halo One wireless</p>
-        <h1 id="heroTitle"></h1>
-        <p id="heroText"></p>
-        <a class="btn" href="#shop">Shop the collection</a>
-      </div>
-      <div class="beat right">
-        <h2>Every part comes apart.</h2>
-        <p>Band, yokes, cups and cushions are held by screws, so a worn piece is replaced and the rest stays with you.</p>
-      </div>
-      <div class="beat">
-        <h2>38 hours between charges.</h2>
-        <p>Ten minutes on the cable gives five more hours of listening.</p>
-      </div>
-      <span class="hint">Scroll</span>
-    </div>
-  </section>
-
-  <div class="marquee" aria-hidden="true"><div>Audio <i></i> Timepieces <i></i> Living <i></i> Eyewear <i></i> Audio <i></i> Timepieces <i></i> Living <i></i> Eyewear <i></i></div></div>
-
-  <section id="shop" class="wrap">
-    <div class="head reveal"><h2>The collection</h2><div id="filters" role="group" aria-label="Category"></div></div>
-    <div id="grid"></div>
-  </section>
-
-  <section id="craft">
-    <div class="pin">
-      <div class="track">
-        <article><h2>Made slowly, on purpose.</h2><p>Keep scrolling to follow one object from block to box.</p></article>
-        <article><span>Cut</span><h3>Solid aluminium</h3><p>Each shell starts as a billet and is milled to 0.05 mm.</p></article>
-        <article><span>Finish</span><h3>Brushed by hand</h3><p>A final pass gives the metal its soft, directional sheen.</p></article>
-        <article><span>Test</span><h3>48-hour soak</h3><p>Units play, tick or glow for two days before they pass.</p></article>
-        <article><span>Pack</span><h3>No plastic</h3><p>Moulded paper pulp holds everything in place.</p></article>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap promises">
-    <div class="reveal"><h3>Pay on delivery</h3><p>No card needed. Pay when the box reaches you.</p></div>
-    <div class="reveal"><h3>2-year warranty</h3><p>Repairs and spare parts for every object we sell.</p></div>
-    <div class="reveal"><h3>7-day returns</h3><p>Unused and boxed? Send it back for a refund.</p></div>
-  </section>
-</main>
-<footer class="wrap"><span class="logo" data-store>NOCTRA</span><p>Objects for the quiet hours.</p></footer>
-
-<div id="scrim" hidden></div>
-<aside id="bag" aria-label="Your bag" aria-hidden="true" inert></aside>
-<div id="modal" role="dialog" aria-modal="true" hidden></div>
+<div id="cats"></div>
+<main id="view" class="wrap"><p class="panel">Loading products…</p></main>
+<footer><div class="wrap"><b data-store></b><p id="support"></p></div></footer>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>
