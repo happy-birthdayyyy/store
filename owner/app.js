@@ -2,7 +2,11 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => '₹' + Number(n).toLocaleString('en-IN');
-const NEXT = { pending: [], confirmed: ['shipped', 'delivered', 'cancelled'], shipped: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
+const NEXT = { pending: [], confirmed: ['packed', 'shipped', 'out', 'delivered', 'cancelled'], packed: ['shipped', 'out', 'delivered', 'cancelled'],
+  shipped: ['out', 'delivered', 'cancelled'], out: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
+const STAGE = { pending: 'Payment to check', confirmed: 'Order confirmed', packed: 'Packed', shipped: 'Shipped', out: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
+const when = ms => ms ? new Date(ms).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const day = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 const MODELS = ['headphones', 'watch', 'speaker', 'earbuds', 'lamp', 'glasses', 'phone', 'laptop', 'shoe', 'bag', 'tshirt', 'bottle'];
 const storeURL = location.pathname.startsWith('/owner') ? '/' : `${location.protocol}//${location.hostname}:3000`;
 
@@ -42,7 +46,7 @@ async function start() {
 }
 function shell() {
   $('#root').innerHTML = `<div class="shell"><nav class="side"><h2></h2>
-    ${['dashboard', 'orders', 'products', 'banners', 'backup', 'settings'].map(v => `<button data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
+    ${['dashboard', 'orders', 'products', 'reviews', 'banners', 'backup', 'settings'].map(v => `<button data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
     <a class="end" href="${storeURL}" target="_blank" rel="noopener">View store ↗</a><button id="logout">Sign out</button></nav><main></main></div>`;
   $$('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
   $('#logout').onclick = async () => { await api('logout', 'POST', {}); login(); };
@@ -58,9 +62,41 @@ function orderTable(orders) {
       ${o.hasScreenshot ? `<br><button class="btn alt small" data-shot="${esc(o.id)}">View screenshot</button>` : ''}</td>
     <td>${o.status === 'pending'
       ? `<span class="pill">Payment to check</span><div class="finish"><button class="btn ok small" data-approve="${esc(o.id)}">Approve</button><button class="btn danger small" data-reject="${esc(o.id)}">Reject</button></div>`
-      : NEXT[o.status]?.length
-        ? `<select data-order="${esc(o.id)}" aria-label="Status of ${esc(o.id)}">${[o.status, ...NEXT[o.status]].map(s => `<option>${s}</option>`).join('')}</select>`
-        : `<span class="pill ${o.status}">${esc(o.status)}</span>`}</td></tr>`).join('')}</table></div>`;
+      : `<span class="pill ${o.status}">${STAGE[o.status] || esc(o.status)}</span>
+        ${o.eta && !['delivered', 'cancelled'].includes(o.status) ? `<br><span class="muted">Due ${day(o.eta)}</span>` : ''}
+        ${o.location ? `<br><span class="muted">At ${esc(o.location)}</span>` : ''}
+        <br><button class="btn alt small" data-track="${esc(o.id)}">${NEXT[o.status]?.length ? 'Update tracking' : 'View history'}</button>`}</td></tr>`).join('')}</table></div>`;
+}
+
+function tracker(id) {
+  const o = db.orders.find(o => o.id === id);
+  const open = NEXT[o.status].length > 0;
+  const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const d = modal(`<form class="form"><h2>Tracking ${esc(o.id)}</h2>
+    <ol class="history">${o.history.map((h, i) => `<li><b>${h.update ? 'Update' : STAGE[h.status]}</b> <span class="muted">${when(h.at)}</span>
+      ${h.location ? `<br>At ${esc(h.location)}` : ''}${h.note ? `<br><span class="muted">${esc(h.note)}</span>` : ''}
+      ${h.update && open ? `<br><button type="button" class="btn danger small" data-drop="${i}">Remove update</button>` : ''}</li>`).join('')}</ol>
+    ${open ? `<label>Stage<select name="status"><option value="${o.status}">Stay at "${STAGE[o.status]}" (location or detail update)</option>${NEXT[o.status].map(s => `<option value="${s}">Move to: ${STAGE[s]}</option>`).join('')}</select></label>
+    <div class="two"><label>Where is it now?<input name="location" maxlength="80" placeholder="e.g. Kochi sorting hub"></label><label>Date and time<input type="datetime-local" name="at" value="${local}" max="${local}"></label></div>
+    <label>Note for the customer (optional)<input name="note" maxlength="160"></label>
+    <div class="two"><label>Expected delivery date<input type="date" name="eta" value="${esc(o.eta)}"></label>
+    <label>Courier<input name="courier" maxlength="40" value="${esc(o.courier)}"></label><label>Tracking number<input name="trackingId" maxlength="40" value="${esc(o.trackingId)}"></label></div>` : ''}
+    <p class="err" role="alert"></p><div class="finish">${open ? '<button class="btn">Save update</button>' : ''}<button type="button" class="btn alt" data-x>Close</button></div></form>`);
+  $('[data-x]', d).onclick = () => d.close();
+  const reload = async message => { db = await api('data'); d.close(); render(); toast(message); };
+  $$('[data-drop]', d).forEach(b => b.onclick = async () => {
+    try { await api(`orders/${o.id}/history/${b.dataset.drop}`, 'DELETE'); await reload('Update removed'); } catch (e) { toast(e.message); }
+  });
+  $('form', d).onsubmit = async e => {
+    e.preventDefault(); if (!open) return;
+    const body = Object.fromEntries(new FormData(e.target));
+    if (body.status === 'cancelled' && !await ask('Cancel this order and return its items to stock?', 'Cancel order')) return;
+    if (body.status === 'delivered' && !await ask('Mark as delivered? This closes the order.', 'Mark delivered', 'Go back')) return;
+    // an untouched time means "now"
+    body.at = body.at && body.at !== local ? new Date(body.at).getTime() : undefined;
+    try { await api('orders/' + o.id, 'PUT', body); await reload('Tracking updated'); }
+    catch (err) { $('.err', d).textContent = err.message; }
+  };
 }
 
 const views = {
@@ -70,9 +106,9 @@ const views = {
     const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 6 + i); return d; });
     const sales = days.map(d => live.filter(o => new Date(o.createdAt).toDateString() === d.toDateString()).reduce((s, o) => s + o.total, 0));
     const max = Math.max(...sales, 1);
-    const unsaved = db.orders.filter(o => o.createdAt > lastBackup('orders')).length;
+    const unsaved = db.orders.filter(o => (o.updatedAt || o.createdAt) > lastBackup('orders')).length;
     return `<div class="top"><h1>Dashboard</h1></div>
-      ${unsaved ? `<div class="card notice"><b>${unsaved} order${unsaved > 1 ? 's are' : ' is'} not in your latest backup.</b> Open Backup and download a full backup.</div>` : ''}
+      ${unsaved ? `<div class="card notice"><b>${unsaved} order${unsaved > 1 ? 's have' : ' has'} changes that are not in your latest backup.</b> Open Backup and download a full backup.</div>` : ''}
       <div class="stats">
         <div class="card"><span>Approved sales</span><b>${money(live.reduce((s, o) => s + o.total, 0))}</b></div>
         <div class="card"><span>Approved orders</span><b>${live.length}</b></div>
@@ -90,6 +126,14 @@ const views = {
       <td>${p.images[0] ? `<img class="thumb" src="${esc(p.images[0])}" alt="">` : ''}<b>${esc(p.name)}</b><br><span class="muted">${esc(p.category)}</span></td><td>${money(p.price)}</td>
       <td class="${p.stock <= 5 ? 'low' : ''}">${p.stock}</td><td>${p.colors.map(c => `<span class="dot" style="background:${esc(c.hex)}" title="${esc(c.name)}"></span>`).join('')}</td>
       <td>${p.active ? 'Visible' : 'Hidden'}</td><td><button class="btn alt" data-edit="${esc(p.id)}">Edit</button></td></tr>`).join('')}</table></div>`,
+  reviews() {
+    const product = id => db.products.find(p => p.id === id)?.name || 'Deleted product';
+    const rows = [...db.reviews].sort((a, b) => b.createdAt - a.createdAt).map(r => `<tr><td><b>${esc(product(r.productId))}</b><br><span class="muted">${esc(r.orderId)}</span></td>
+      <td><b>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</b> ${esc(r.title)}<br>${esc(r.text)}<br><span class="muted">${esc(r.name)}, ${when(r.createdAt)}</span></td>
+      <td>${r.hidden ? 'Hidden' : 'Showing'}</td><td><div class="finish"><button class="btn alt small" data-hide="${esc(r.id)}" data-to="${r.hidden ? 0 : 1}">${r.hidden ? 'Show' : 'Hide'}</button><button class="btn danger small" data-drop-review="${esc(r.id)}">Delete</button></div></td></tr>`);
+    return `<div class="top"><h1>Reviews</h1></div><div class="card scroll">${rows.length ? `<table><tr><th>Product</th><th>Review</th><th>On store</th><th></th></tr>${rows.join('')}</table>`
+      : '<p class="muted">No reviews yet. Customers can review a product once its order is marked delivered.</p>'}</div>`;
+  },
   banners() {
     const row = (b, i) => `<tr><td><div class="preview" style="background:${esc(b.color)}">${b.image ? `<img src="${esc(b.image)}" alt="">` : ''}</div></td>
       <td><b>${esc(b.title || '(picture only)')}</b><br><span class="muted">${esc(b.text)}</span></td><td>${b.place === 'top' ? 'Top slider' : 'Middle of home page'}</td><td>${b.active ? 'Showing' : 'Hidden'}</td>
@@ -101,11 +145,11 @@ const views = {
   backup() {
     const when = kind => lastBackup(kind) ? 'Last downloaded on this device: ' + new Date(lastBackup(kind)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not downloaded on this device yet';
     return `<div class="top"><h1>Backup</h1></div>
-      <div class="card"><h3>Full backup</h3><p class="muted">Everything in one file: products with photos, orders, banners, store labels and settings, and the payment QR. It contains customer details, so keep it private.</p><p class="muted">${when('full')}</p>
+      <div class="card"><h3>Full backup</h3><p class="muted">Everything in one file: products with photos, orders with tracking, reviews, banners, store labels and settings, and the payment QR. It contains customer details, so keep it private.</p><p class="muted">${when('full')}</p>
         <div class="finish"><button class="btn" data-export="full">Download full backup</button></div></div>
-      <div class="card"><h3>Products</h3><p class="muted">All products with their photos, plus banners, store settings and payment QR.</p><p class="muted">${when('products')}</p>
+      <div class="card"><h3>Products</h3><p class="muted">All products with their photos and reviews, plus banners, store settings and payment QR.</p><p class="muted">${when('products')}</p>
         <div class="finish"><button class="btn alt" data-export="products">Download products backup</button></div></div>
-      <div class="card"><h3>Orders</h3><p class="muted">Every order with customer details, UTR and payment screenshots. Keep these files private.</p><p class="muted">${when('orders')}</p>
+      <div class="card"><h3>Orders</h3><p class="muted">Every order with its tracking history, customer details, UTR and payment screenshots. Keep these files private.</p><p class="muted">${when('orders')}</p>
         <div class="finish"><button class="btn alt" data-export="orders">Download orders backup</button><button class="btn alt" id="sheet">Download for Excel (CSV)</button></div></div>
       <div class="card"><h3>Restore</h3><p class="muted">After a server restart, choose a backup file here (.json). A full backup brings back everything at once. With separate files, restore products first, then orders.</p>
         <div class="form"><label>Backup file<input type="file" id="restore" accept=".json,application/json"></label>
@@ -120,6 +164,7 @@ const views = {
         <h3>Payment</h3><img class="qr" id="qrPreview" src="${esc(s.qrImage)}" alt="Current payment QR">
         <label>Replace QR image<input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp"></label><input type="hidden" name="qrImage">
         <div class="two">${f('upiId', 'UPI ID (must match the QR)')}${f('supportPhone', 'Support phone shown to customers')}</div>
+        ${f('deliveryDays', 'Usual delivery time in days', 'number')}
         <div class="two">${f('shippingFee', 'Delivery fee (₹)', 'number')}${f('freeShippingOver', 'Free delivery above (₹)', 'number')}</div><p class="err"></p><div><button class="btn">Save settings</button></div></form></div>
       <div class="card"><h3>Change password</h3><form class="form" id="password">
         <div class="two"><label>Current password<input type="password" name="current" required autocomplete="current-password"></label>
@@ -133,10 +178,10 @@ function render() {
   $('.side h2').textContent = db.settings.storeName;
   $$('[data-view]').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   $('main').innerHTML = views[view]();
-  $$('[data-order]').forEach(s => s.onchange = async () => {
-    if (s.value === 'cancelled' && !await ask('Cancel this order and return its items to stock?', 'Cancel order')) return render();
-    try { await api('orders/' + s.dataset.order, 'PUT', { status: s.value }); toast('Order updated'); }
-    catch (e) { toast(e.message); render(); }
+  $$('[data-track]').forEach(b => b.onclick = () => tracker(b.dataset.track));
+  $$('[data-hide]').forEach(b => b.onclick = () => change('reviews/' + b.dataset.hide, 'PUT', { hidden: b.dataset.to === '1' }, b.dataset.to === '1' ? 'Review hidden' : 'Review shown'));
+  $$('[data-drop-review]').forEach(b => b.onclick = async () => {
+    if (await ask('Delete this review for good?', 'Delete review')) change('reviews/' + b.dataset.dropReview, 'DELETE', undefined, 'Review deleted');
   });
   $$('[data-edit]').forEach(b => b.onclick = () => editor(db.products.find(p => p.id === b.dataset.edit)));
   const approve = async (id, status, done) => {
@@ -361,9 +406,9 @@ async function download(kind, button) {
 function sheet() {
   // a leading quote stops Excel from running customer text as a formula
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replaceAll('"', '""')}"`; };
-  const head = ['Order', 'Date', 'Status', 'Name', 'Phone', 'Email', 'Address', 'City', 'PIN', 'Items', 'Delivery', 'Total', 'UTR'];
+  const head = ['Order', 'Date', 'Status', 'Name', 'Phone', 'Email', 'Address', 'City', 'PIN', 'Items', 'Delivery', 'Total', 'UTR', 'Expected', 'Current location', 'Courier', 'Tracking number'];
   const rows = db.orders.map(o => [o.id, new Date(o.createdAt).toLocaleString('en-IN'), o.status, o.customer.name, o.customer.phone, o.customer.email,
-    o.customer.address, o.customer.city, o.customer.pin, o.items.map(i => `${i.qty} x ${i.name} (${i.color})`).join('; '), o.shipping, o.total, o.utr]);
+    o.customer.address, o.customer.city, o.customer.pin, o.items.map(i => `${i.qty} x ${i.name} (${i.color})`).join('; '), o.shipping, o.total, o.utr, o.eta, o.location, o.courier, o.trackingId]);
   saveFile(`orders-${today()}.csv`, '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n'), 'text/csv');
 }
 async function restoreFile(input) {
@@ -374,7 +419,7 @@ async function restoreFile(input) {
   try { data = JSON.parse(await file.text()); if (data.app !== 'store-backup') throw 0; }
   catch { out.textContent = 'That is not a backup file from this panel.'; return; }
   const jobs = [...(data.settings ? [['settings', data.settings]] : []), ...(data.products || []).map(x => ['product', x]),
-    ...(data.banners || []).map(x => ['banner', x]), ...(data.orders || []).map(x => ['order', x])];
+    ...(data.banners || []).map(x => ['banner', x]), ...(data.orders || []).map(x => ['order', x]), ...(data.reviews || []).map(x => ['review', x])];
   if (!await ask(`Restore the ${data.kind} backup from ${new Date(data.createdAt).toLocaleString('en-IN')}?`, 'Restore', 'Cancel')) return;
   input.disabled = true;
   let done = 0, skipped = 0; const errors = [];

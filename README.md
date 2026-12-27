@@ -36,3 +36,10 @@ After a reset, use Restore backup. Orders and the owner password are not include
 - Backup tab: download products (with photos) and orders, and restore them on a new or restarted server.
   Anything changed or ordered after your last download is not in the file.
 - Full backup: one file with products and photos, orders, banners, settings and QR. The owner password is not included.
+
+## Tracking and reviews
+- Orders > Update tracking: move the stage (Packed, Shipped, Out for delivery, Delivered), add the current location,
+  date and time, expected delivery date, courier and tracking number.
+- Settings > Usual delivery time sets the estimate shown to shoppers.
+- Customers can review only products from their delivered orders. Hide or delete reviews in the Reviews tab.
+- All of this is included in backups.

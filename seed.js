@@ -14,6 +14,7 @@ exports.seed = () => ({
     upiId: '9048658170@fam',
     qrImage: qr(),
     supportPhone: '',
+    deliveryDays: 5,
     shippingFee: 249,
     freeShippingOver: 9999
   },

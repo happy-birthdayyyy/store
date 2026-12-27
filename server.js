@@ -32,7 +32,7 @@ function save() {
 }
 // fill in anything an older database is missing
 const fresh = seed();
-for (const k of ['upiId', 'qrImage', 'supportPhone']) db.settings[k] ??= fresh.settings[k];
+for (const k of ['upiId', 'qrImage', 'supportPhone', 'deliveryDays']) db.settings[k] ??= fresh.settings[k];
 for (const o of db.orders) if (o.status === 'new') o.status = 'pending';
 
 /* ---------- pictures are kept as files next to the database ---------- */
@@ -53,6 +53,8 @@ for (const p of db.products) if (!p.images) { p.images = p.image ? [keepImage(p.
 db.banners ??= db.settings.heroTitle && db.settings.heroTitle !== fresh.banners[0].title
   ? [{ ...fresh.banners[0], title: db.settings.heroTitle, text: db.settings.heroText || '' }, ...fresh.banners.slice(1)]
   : fresh.banners;
+db.reviews ??= [];
+for (const o of db.orders) o.history ??= [{ status: 'pending', at: o.createdAt }, ...(o.status === 'pending' ? [] : [{ status: o.status, at: null }])];
 save();
 
 /* ---------- live updates ---------- */
@@ -127,10 +129,26 @@ function limitOrders(req) {
   recent.set(ip, [...list, Date.now()]);
 }
 
+/* ---------- reviews ---------- */
+const publicReview = r => ({ name: r.name, rating: r.rating, title: r.title, text: r.text, createdAt: r.createdAt });
+const reviewsOf = id => db.reviews.filter(r => r.productId === id && !r.hidden);
+function rating(id) {
+  const list = reviewsOf(id);
+  return { count: list.length, avg: list.length ? Math.round(list.reduce((s, r) => s + r.rating, 0) / list.length * 10) / 10 : 0 };
+}
+const stars = v => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 5) throw new HttpError(400, 'Choose a rating from 1 to 5 stars'); return n; };
+// only someone holding the order number and its phone can see or review an order
+function ownOrder(id, phone) {
+  const digits = s => String(s || '').replace(/\D/g, '');
+  const o = db.orders.find(o => o.id === String(id || '').trim().toUpperCase() && digits(o.customer.phone) === digits(phone));
+  if (!o) throw new HttpError(404, 'No order matches that number and phone');
+  return o;
+}
+
 /* ---------- public API ---------- */
 const publicProduct = p => ({ id: p.id, name: p.name, category: p.category, price: p.price, compareAt: p.compareAt,
   tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, images: p.images,
-  stock: p.stock, featured: p.featured });
+  stock: p.stock, featured: p.featured, rating: rating(p.id) });
 
 async function storeApi(req, res, url) {
   if (req.method === 'GET' && url === '/api/catalog')
@@ -162,7 +180,7 @@ async function storeApi(req, res, url) {
     if (Number(b.total) !== subtotal + shipping) throw new HttpError(409, 'Prices changed. Go back to your cart and check the new total');
     for (const i of items) db.products.find(p => p.id === i.id).stock -= i.qty;
     const order = { id: 'OD' + crypto.randomBytes(5).toString('hex').toUpperCase(), createdAt: Date.now(),
-      status: 'pending', customer, items, subtotal, shipping, total: subtotal + shipping, payment: 'UPI QR', utr, screenshot };
+      status: 'pending', history: [{ status: 'pending', at: Date.now() }], customer, items, subtotal, shipping, total: subtotal + shipping, payment: 'UPI QR', utr, screenshot };
     db.orders.unshift(order); save(); broadcast('orders'); broadcast('catalog');
     return json(res, 201, { id: order.id, total: order.total });
   }
@@ -170,10 +188,26 @@ async function storeApi(req, res, url) {
   // tracking needs both the order number and the phone used, so IDs alone reveal nothing
   if (req.method === 'POST' && url === '/api/track') {
     const b = await readBody(req, 2000);
-    const digits = s => String(s || '').replace(/\D/g, '');
-    const o = db.orders.find(o => o.id === String(b.id || '').trim().toUpperCase() && digits(o.customer.phone) === digits(b.phone));
-    if (!o) throw new HttpError(404, 'No order matches that number and phone');
-    return json(res, 200, { id: o.id, status: o.status, reason: o.reason || '', total: o.total, createdAt: o.createdAt, items: o.items });
+    const o = ownOrder(b.id, b.phone);
+    const { name, phone, address, city, pin } = o.customer;
+    return json(res, 200, { id: o.id, status: o.status, reason: o.reason || '', total: o.total, subtotal: o.subtotal, shipping: o.shipping,
+      createdAt: o.createdAt, items: o.items, history: o.history, eta: o.eta || '', courier: o.courier || '', trackingId: o.trackingId || '',
+      location: o.location || '', customer: { name, phone, address, city, pin },
+      reviews: Object.fromEntries(db.reviews.filter(r => r.orderId === o.id).map(r => [r.productId, publicReview(r)])) });
+  }
+  const rv = /^\/api\/reviews\/([\w-]+)$/.exec(url);
+  if (rv && req.method === 'GET') return json(res, 200, reviewsOf(rv[1]).sort((a, b) => b.createdAt - a.createdAt).map(publicReview));
+  if (req.method === 'POST' && url === '/api/reviews') {
+    const b = await readBody(req, 4000);
+    const o = ownOrder(b.orderId, b.phone);
+    if (o.status !== 'delivered') throw new HttpError(403, 'You can review a product after it is delivered');
+    if (!o.items.some(i => i.id === b.productId)) throw new HttpError(403, 'This product is not part of that order');
+    const old = db.reviews.find(r => r.orderId === o.id && r.productId === b.productId);
+    const review = { id: old?.id || 'r-' + crypto.randomBytes(5).toString('hex'), productId: b.productId, orderId: o.id,
+      name: text(b.name, 40, 'Your name'), rating: stars(b.rating), title: text(b.title, 80, 'Title', false),
+      text: text(b.text, 600, 'Review', false), createdAt: Date.now(), hidden: !!old?.hidden };
+    upsert(db.reviews, review); save(); broadcast('catalog');
+    return json(res, 201, { ok: true });
   }
   throw new HttpError(404, 'Not found');
 }
@@ -181,8 +215,43 @@ async function storeApi(req, res, url) {
 /* ---------- owner API ---------- */
 const MODELS = ['headphones', 'watch', 'speaker', 'earbuds', 'lamp', 'glasses', 'phone', 'laptop', 'shoe', 'bag', 'tshirt', 'bottle'];
 // an unpaid order can only be approved or rejected, never shipped
-const NEXT = { pending: ['confirmed', 'cancelled'], confirmed: ['shipped', 'delivered', 'cancelled'],
-  shipped: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
+const NEXT = { pending: ['confirmed', 'cancelled'], confirmed: ['packed', 'shipped', 'out', 'delivered', 'cancelled'],
+  packed: ['shipped', 'out', 'delivered', 'cancelled'], shipped: ['out', 'delivered', 'cancelled'], out: ['delivered', 'cancelled'],
+  delivered: [], cancelled: [] };
+
+const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const dateInIndia = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+// one call handles approving, moving to the next stage, and posting "now at ..." updates
+function track(o, b) {
+  const status = b.status || o.status;
+  const moved = status !== o.status;
+  if (moved && !NEXT[o.status].includes(status)) throw new HttpError(409, `An order that is ${o.status} cannot be changed to ${status}`);
+  if (!moved && ['pending', 'delivered', 'cancelled'].includes(o.status)) throw new HttpError(409, `A ${o.status} order has no tracking to update`);
+  const location = text(b.location, 80, 'Location', false), note = text(b.note, 160, 'Note', false);
+  const at = b.at ? Number(b.at) : Date.now();
+  const last = Math.max(o.createdAt, ...o.history.map(h => h.at || 0));
+  if (moved || location || note) {
+    if (!Number.isFinite(at) || at > Date.now() + 5 * 60000) throw new HttpError(400, 'The date and time cannot be in the future');
+    if (at < last - 60000) throw new HttpError(400, 'The date and time cannot be earlier than the previous update');
+  }
+  if (b.eta !== undefined) {
+    if (b.eta && !isDate(b.eta)) throw new HttpError(400, 'Pick a valid expected delivery date');
+    o.eta = b.eta;
+  }
+  if (b.courier !== undefined) o.courier = text(b.courier, 40, 'Courier', false);
+  if (b.trackingId !== undefined) o.trackingId = text(b.trackingId, 40, 'Tracking number', false);
+  if (moved) {
+    if (status === 'cancelled') {
+      o.reason = o.status === 'pending' ? 'Payment could not be verified' : 'Cancelled by the store';
+      for (const it of o.items) { const p = db.products.find(p => p.id === it.id); if (p) p.stock += it.qty; }   // put stock back
+    }
+    if (status === 'confirmed' && !o.eta) o.eta = dateInIndia(Date.now() + db.settings.deliveryDays * 86400e3);
+    o.status = status;
+  }
+  if (moved || location || note) o.history.push({ status, at: Math.max(at, last), location, note, ...(moved ? {} : { update: true }) });
+  if (location) o.location = location;
+  o.updatedAt = Date.now();
+}
 
 function cleanProduct(b) {
   const colors = (Array.isArray(b.colors) ? b.colors : []).slice(0, 5)
@@ -249,12 +318,13 @@ function inline(src) {
 function backup(kind) {
   const file = { app: 'store-backup', kind, createdAt: Date.now() };
   if (kind === 'orders') return { ...file, orders: db.orders };
+  file.reviews = db.reviews;
   const shop = { ...file, settings: db.settings,
     products: db.products.map(p => ({ ...p, images: p.images.map(inline).filter(Boolean) })),
     banners: db.banners.map(b => ({ ...b, image: b.image ? inline(b.image) : '' })) };
   return kind === 'full' ? { ...shop, orders: db.orders } : shop;
 }
-const STATUS = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+const STATUS = Object.keys(NEXT);
 function cleanOrder(o) {
   if (!/^(OD|NC-)[A-F0-9]{4,20}$/.test(o?.id) || !STATUS.includes(o.status)) throw new HttpError(400, 'Not a valid order');
   const c = o.customer || {}, s = (v, n = 300) => String(v ?? '').slice(0, n);
@@ -264,6 +334,10 @@ function cleanOrder(o) {
     items: o.items.slice(0, 30).map(i => ({ id: s(i.id, 40), name: s(i.name, 60), color: s(i.color, 30), price: num(i.price, 'Price'), qty: num(i.qty, 'Quantity', 20) })),
     subtotal: num(o.subtotal, 'Subtotal'), shipping: num(o.shipping, 'Delivery'), total: num(o.total, 'Total'),
     payment: s(o.payment, 30), utr: s(o.utr, 30),
+    eta: isDate(o.eta) ? o.eta : '', courier: s(o.courier, 40), trackingId: s(o.trackingId, 40), location: s(o.location, 80),
+    updatedAt: Number(o.updatedAt) || undefined,
+    history: (Array.isArray(o.history) ? o.history : [{ status: 'pending', at: o.createdAt }]).slice(0, 200).filter(h => STATUS.includes(h?.status))
+      .map(h => ({ status: h.status, at: Number(h.at) || null, location: s(h.location, 80), note: s(h.note, 160), ...(h.update ? { update: true } : {}) })),
     screenshot: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.screenshot) && o.screenshot.length <= 7e5 ? o.screenshot : '' };
 }
 function upsert(list, item) {
@@ -275,6 +349,11 @@ const keepId = (id, prefix) => new RegExp(`^${prefix}-[\\w-]{1,30}$`).test(id) ?
 function restore({ type, item, products, banners }) {
   if (type === 'product') upsert(db.products, { id: keepId(item?.id, 'p'), ...cleanProduct(item || {}) });
   else if (type === 'banner') upsert(db.banners, { id: keepId(item?.id, 'b'), ...cleanBanner(item || {}) });
+  else if (type === 'review') {
+    const r = item || {}, s = (v, n) => String(v ?? '').slice(0, n);
+    upsert(db.reviews, { id: keepId(r.id, 'r'), productId: s(r.productId, 40), orderId: s(r.orderId, 24), name: s(r.name, 40),
+      rating: stars(r.rating), title: s(r.title, 80), text: s(r.text, 600), createdAt: num(r.createdAt, 'Date', 1e14), hidden: !!r.hidden });
+  }
   else if (type === 'order') {
     const order = cleanOrder(item);
     if (db.orders.some(o => o.id === order.id)) return false;   // the live copy is newer, keep it
@@ -284,7 +363,8 @@ function restore({ type, item, products, banners }) {
     const s = item || {};
     const next = { storeName: text(s.storeName, 30, 'Store name'), announcement: text(s.announcement, 140, 'Announcement', false),
       upiId: text(s.upiId, 80, 'UPI ID'), supportPhone: text(s.supportPhone, 20, 'Support phone', false),
-      shippingFee: num(s.shippingFee, 'Delivery fee'), freeShippingOver: num(s.freeShippingOver, 'Free delivery limit') };
+      shippingFee: num(s.shippingFee, 'Delivery fee'), freeShippingOver: num(s.freeShippingOver, 'Free delivery limit'),
+      deliveryDays: num(s.deliveryDays ?? db.settings.deliveryDays, 'Delivery days', 60) };
     if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s.qrImage) && s.qrImage.length <= 7e5) next.qrImage = s.qrImage;
     db.settings = { ...db.settings, ...next };
   } else if (type === 'prune') {   // drop anything that was not in the backup file
@@ -323,7 +403,7 @@ async function ownerApi(req, res, url) {
     return json(res, 200, { ok: true }, { 'Set-Cookie': setCookie(req, '', 0) });
   }
   if (url === '/api/data' && req.method === 'GET')
-    return json(res, 200, { products: db.products, banners: db.banners, settings: db.settings,
+    return json(res, 200, { products: db.products, banners: db.banners, reviews: db.reviews, settings: db.settings,
       orders: db.orders.map(({ screenshot, ...o }) => ({ ...o, hasScreenshot: !!screenshot })) });
   if (url === '/api/events' && req.method === 'GET') return sse(req, res, 'owner');
 
@@ -375,23 +455,33 @@ async function ownerApi(req, res, url) {
   }
   m = /^\/api\/orders\/((?:NC-|OD)[A-F0-9]+)\/screenshot$/.exec(url);
   if (m && req.method === 'GET') return json(res, 200, { image: db.orders.find(o => o.id === m[1])?.screenshot || '' });
-  m = /^\/api\/orders\/((?:NC-|OD)[A-F0-9]+)$/.exec(url);
-  if (m && req.method === 'PUT') {
+  m = /^\/api\/orders\/((?:NC-|OD)[A-F0-9]+)(?:\/history\/(\d+))?$/.exec(url);
+  if (m && (req.method === 'PUT' || req.method === 'DELETE')) {
     const o = db.orders.find(o => o.id === m[1]);
     if (!o) throw new HttpError(404, 'Order not found');
-    const { status } = await readBody(req, 2000);
-    if (!NEXT[o.status]?.includes(status)) throw new HttpError(409, `An order that is ${o.status} cannot be changed to ${status}`);
-    if (status === 'cancelled') o.reason = o.status === 'pending' ? 'Payment could not be verified' : 'Cancelled by the store';
-    if (status === 'cancelled') // put stock back
-      for (const it of o.items) { const p = db.products.find(p => p.id === it.id); if (p) p.stock += it.qty; }
-    o.status = status; save(); broadcast('orders'); broadcast('catalog');
+    if (req.method === 'PUT' && !m[2]) track(o, await readBody(req, 4000));
+    else if (req.method === 'DELETE' && o.history[m[2]]?.update) {   // only location updates can be removed
+      o.history.splice(Number(m[2]), 1);
+      o.location = [...o.history].reverse().find(h => h.location)?.location || '';
+      o.updatedAt = Date.now();
+    } else throw new HttpError(405, 'Not allowed');
+    save(); broadcast('orders'); broadcast('catalog');
     return json(res, 200, { ok: true });
+  }
+  m = /^\/api\/reviews\/([\w-]+)$/.exec(url);
+  if (m) {
+    const i = db.reviews.findIndex(r => r.id === m[1]);
+    if (i < 0) throw new HttpError(404, 'Review not found');
+    if (req.method === 'PUT') db.reviews[i].hidden = !!(await readBody(req, 1000)).hidden;
+    else if (req.method === 'DELETE') db.reviews.splice(i, 1);
+    else throw new HttpError(405, 'Not allowed');
+    save(); broadcast('catalog'); return json(res, 200, { ok: true });
   }
   if (url === '/api/settings' && req.method === 'PUT') {
     const b = await readBody(req, 1e6);
     const qrImage = String(b.qrImage || db.settings.qrImage);
     if (qrImage.length > 7e5 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(qrImage)) throw new HttpError(400, 'QR must be an image under 500 KB');
-    db.settings = { ...db.settings, qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit') };
+    db.settings = { ...db.settings, qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit'), deliveryDays: num(b.deliveryDays, 'Delivery days', 60) };
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
   }
   if (url === '/api/password' && req.method === 'PUT') {

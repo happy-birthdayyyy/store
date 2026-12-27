@@ -25,8 +25,11 @@ const find = id => data.products.find(p => p.id === id);
 const picture = (p, color) => p.images[0] || art(p.model, p.colors.find(c => c.name === color)?.hex || p.colors[0].hex);
 const off = p => p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0;
 const priceHTML = p => `<span class="price"><b>${money(p.price)}</b>${off(p) ? `<s>${money(p.compareAt)}</s><em>${off(p)}% off</em>` : ''}</span>`;
+const ratingBadge = r => r?.count ? `<span class="rating"><b>${r.avg} ★</b> (${r.count})</span>` : '';
+const when = ms => ms ? new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+const day = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 const card = p => `<a class="item" href="#/p/${encodeURIComponent(p.id)}">
-  <img src="${esc(picture(p))}" alt="" loading="lazy"><span class="name">${esc(p.name)}</span><small>${esc(p.tagline)}</small>${priceHTML(p)}
+  <img src="${esc(picture(p))}" alt="" loading="lazy"><span class="name">${esc(p.name)}</span><small>${esc(p.tagline)}</small>${ratingBadge(p.rating)}${priceHTML(p)}
   ${p.stock < 1 ? '<span class="warn">Sold out</span>' : p.stock <= 5 ? `<span class="warn">Only ${p.stock} left</span>` : ''}</a>`;
 
 function saveCart() {
@@ -125,6 +128,18 @@ function listing(category, query) {
   show();
 }
 
+async function showReviews(p) {
+  const list = await api('api/reviews/' + encodeURIComponent(p.id)).catch(() => null);
+  const box = $('#reviews');
+  if (!box || location.hash !== '#/p/' + encodeURIComponent(p.id)) return;
+  if (!list?.length) return box.innerHTML = '<h2>Ratings and reviews</h2><p class="muted">No reviews yet. Buyers can review this after it is delivered.</p>';
+  const avg = (list.reduce((s, r) => s + r.rating, 0) / list.length).toFixed(1);
+  box.innerHTML = `<h2>Ratings and reviews</h2><div class="score"><div><b>${avg} ★</b><span class="muted">${list.length} review${list.length > 1 ? 's' : ''}</span></div>
+    <div>${[5, 4, 3, 2, 1].map(n => { const c = list.filter(r => r.rating === n).length; return `<p>${n} ★ <i><u style="width:${c / list.length * 100}%"></u></i> ${c}</p>`; }).join('')}</div></div>
+    ${list.map(r => `<article class="review"><p><span class="rating"><b>${r.rating} ★</b></span> <b>${esc(r.title)}</b></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}
+      <p class="muted">${esc(r.name)} · Verified buyer · ${new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p></article>`).join('')}`;
+}
+
 let chosen = '';
 function product(id) {
   const p = find(id);
@@ -133,13 +148,16 @@ function product(id) {
   const similar = data.products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 5);
   view.innerHTML = `<div class="panel section product"><div class="gallery"><img class="photo" id="photo" src="${esc(picture(p, chosen))}" alt="${esc(p.name)}">
     ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-pic="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}</div>
-    <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${priceHTML(p)}
+    <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${ratingBadge(p.rating)}${priceHTML(p)}
+      ${p.stock > 0 ? `<p>Delivery by <b>${day(Date.now() + data.settings.deliveryDays * 86400e3)}</b> if ordered today</p>` : ''}
       <p>${totals().ship === 0 && cart.length ? 'Free delivery' : p.price >= data.settings.freeShippingOver ? 'Free delivery' : `Delivery ${money(data.settings.shippingFee)}, free above ${money(data.settings.freeShippingOver)}`}</p>
       <div><b>Colour</b><div class="chips">${p.colors.map(c => `<button data-color="${esc(c.name)}" aria-pressed="${c.name === chosen}"><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</button>`).join('')}</div></div>
       ${p.stock < 1 ? '<p class="warn">Sold out</p>' : p.stock <= 5 ? `<p class="warn">Hurry, only ${p.stock} left</p>` : ''}
       <div class="actions"><button class="btn add" id="add" ${p.stock < 1 ? 'disabled' : ''}>Add to cart</button><button class="btn buy" id="buy" ${p.stock < 1 ? 'disabled' : ''}>Buy now</button></div>
       <div><b>Description</b><p>${esc(p.description || p.tagline)}</p></div></div></div>
+    <section class="panel section" id="reviews"><h2>Ratings and reviews</h2></section>
     ${similar.length ? `<section class="panel"><h2>Similar products</h2><div class="grid">${similar.map(card).join('')}</div></section>` : ''}`;
+  showReviews(p);
   $$('[data-color]').forEach(b => b.onclick = () => { chosen = b.dataset.color; product(id); });
   $$('[data-pic]').forEach(b => b.onclick = () => {
     $('#photo').src = p.images[b.dataset.pic];
@@ -221,34 +239,110 @@ function payment(quote) {
       let screenshot = '';
       if (file) screenshot = await shrink(file).catch(() => { throw new Error('That screenshot could not be read. Try another image'); });
       const o = await api('api/orders', { customer: address, items: cart, total: quote.total, utr: form.elements.utr.value, screenshot });
-      myOrders = [{ id: o.id, phone: address.phone }, ...myOrders].slice(0, 20); write('shop-orders', myOrders);
+      remember(o.id, address.phone);
       cart = []; saveCart(); paying = false;
       view.innerHTML = `<div class="panel center">${steps(2)}<h1>Payment submitted</h1><p class="code">${esc(o.id)}</p>
         <span class="status">Waiting for verification</span><p>We will check your payment of ${money(o.total)} and then confirm the order.<br>Save this order number.</p>
-        <a class="btn" href="#/orders">View my orders</a></div>`;
+        <a class="btn" href="#/order/${esc(o.id)}">Track this order</a></div>`;
     } catch (err) { $('.err', form).textContent = err.message; btn.disabled = false; }
   };
 }
 
-const LABEL = { pending: 'Checking your payment', confirmed: 'Order confirmed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
-const orderHTML = o => `<div class="row"><div><p class="code" style="font-size:1.05rem">${esc(o.id)}</p><span class="status ${esc(o.status)}">${LABEL[o.status] || esc(o.status)}</span>
-  ${o.reason ? `<p class="warn">${esc(o.reason)}</p>` : ''}<p>${o.items.map(i => `${i.qty} × ${esc(i.name)} (${esc(i.color)})`).join('<br>')}</p>
-  <p><b>${money(o.total)}</b> <span class="muted">on ${new Date(o.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</span></p></div></div>`;
+/* ---------- orders and tracking ---------- */
+const STAGES = ['pending', 'confirmed', 'packed', 'shipped', 'out', 'delivered'];
+const STAGE = { pending: 'Order placed', confirmed: 'Order confirmed', packed: 'Packed', shipped: 'Shipped', out: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
+function remember(id, phone) {
+  myOrders = [{ id, phone }, ...myOrders.filter(o => o.id !== id)].slice(0, 30);
+  write('shop-orders', myOrders);
+}
+const stageTime = (o, s) => o.history.find(h => h.status === s && !h.update)?.at;
+function headline(o) {
+  if (o.status === 'cancelled') return 'Order cancelled';
+  if (o.status === 'delivered') return stageTime(o, 'delivered') ? 'Delivered on ' + day(stageTime(o, 'delivered')) : 'Delivered';
+  if (o.status === 'pending') return 'Checking your payment';
+  return o.eta ? 'Delivery expected by ' + day(o.eta + 'T00:00') : STAGE[o.status];
+}
+const itemImage = i => { const p = find(i.id); return p ? picture(p, i.color) : art('bag', '#8a93a6'); };
+const orderCard = o => `<a class="row order" href="#/order/${esc(o.id)}"><img src="${esc(itemImage(o.items[0]))}" alt=""><div>
+  <b>${esc(o.items[0].name)}${o.items.length > 1 ? ` + ${o.items.length - 1} more` : ''}</b><p class="muted">${esc(o.id)} · ${money(o.total)}</p></div>
+  <div><p class="dot ${esc(o.status)}">${headline(o)}</p><p class="muted">${STAGE[o.status]}${o.location && !['delivered', 'cancelled'].includes(o.status) ? ' · ' + esc(o.location) : ''}</p></div></a>`;
+
+function timeline(o) {
+  const cancelled = o.status === 'cancelled';
+  const reached = cancelled ? Math.max(0, ...o.history.filter(h => h.status !== 'cancelled').map(h => STAGES.indexOf(h.status))) : STAGES.indexOf(o.status);
+  const steps = cancelled ? [...STAGES.slice(0, reached + 1), 'cancelled'] : STAGES;
+  return `<ol class="timeline">${steps.map((s, i) => {
+    const done = cancelled || i <= reached;
+    const events = o.history.filter(h => h.status === s);
+    const main = events.find(h => !h.update);
+    const extra = events.filter(h => h.update || h.location || h.note);
+    return `<li class="${done ? 'done' : ''} ${s === 'cancelled' ? 'bad' : ''} ${s === o.status ? 'now' : ''}"><b>${STAGE[s]}</b> <span class="muted">${when(main?.at)}</span>
+      ${s === 'cancelled' && o.reason ? `<p class="warn">${esc(o.reason)}</p>` : ''}
+      ${extra.map(h => `<p>${h.location ? esc(h.location) : ''}${h.location && h.note ? ' · ' : ''}${esc(h.note)}<br><span class="muted">${when(h.at)}</span></p>`).join('')}
+      ${!done && s === 'delivered' && o.eta ? `<p class="muted">Expected by ${day(o.eta + 'T00:00')}</p>` : ''}</li>`;
+  }).join('')}</ol>`;
+}
+
 let ordersRun = 0;
+const fetchOrder = id => { const mine = myOrders.find(o => o.id === id); return mine ? api('api/track', mine).catch(() => null) : Promise.resolve(null); };
+async function orderPage(id) {
+  const run = ++ordersRun;
+  if (!$(`[data-order="${CSS.escape(id)}"]`)) view.innerHTML = '<div class="panel">Loading…</div>';
+  const o = await fetchOrder(id);
+  if (run !== ordersRun) return;
+  if (!o) return view.innerHTML = '<div class="panel center"><h1>Order not found</h1><p>Track it with the order number and phone used at checkout.</p><a class="btn" href="#/orders">Go to My Orders</a></div>';
+  const c = o.customer;
+  view.innerHTML = `<div class="split" data-order="${esc(o.id)}"><div><section class="panel section"><p class="muted">Order ${esc(o.id)}</p><h1>${headline(o)}</h1>
+      ${o.location && !['delivered', 'cancelled'].includes(o.status) ? `<p>Currently at <b>${esc(o.location)}</b></p>` : ''}
+      ${o.courier || o.trackingId ? `<p class="muted">${esc(o.courier)}${o.trackingId ? ' · Tracking number ' + esc(o.trackingId) : ''}</p>` : ''}
+      ${timeline(o)}</section>
+    <section class="panel">${o.items.map(i => `<div class="row"><img src="${esc(itemImage(i))}" alt=""><div><b>${esc(i.name)}</b><p class="muted">${esc(i.color)} · Qty ${i.qty}</p><p><b>${money(i.price * i.qty)}</b></p>
+      ${o.status === 'delivered' && find(i.id) ? `<a class="link" href="#/review/${esc(o.id)}/${esc(i.id)}">${o.reviews[i.id] ? `You rated ${o.reviews[i.id].rating} ★ · Edit review` : 'Rate and review product'}</a>` : ''}</div></div>`).join('')}</section></div>
+    <aside><section class="panel section"><h2>Delivery address</h2><p><b>${esc(c.name)}</b><br>${esc(c.address)}<br>${esc(c.city)} ${esc(c.pin)}<br>${esc(c.phone)}</p></section>
+      <section class="panel"><h2>Price details</h2><div class="sum"><span>Items</span><span>${money(o.subtotal)}</span></div>
+      <div class="sum"><span>Delivery</span><span>${o.shipping ? money(o.shipping) : 'Free'}</span></div><div class="sum total"><span>Total paid</span><span>${money(o.total)}</span></div>
+      ${data.settings.supportPhone ? `<p class="muted">Need help? Call ${esc(data.settings.supportPhone)}</p>` : ''}</section></aside></div>`;
+}
+
+async function reviewPage(arg) {
+  const [id, productId] = arg.split('/');
+  const run = ++ordersRun;
+  const o = await fetchOrder(id);
+  if (run !== ordersRun) return;
+  const p = find(productId);
+  if (!o || !p || o.status !== 'delivered' || !o.items.some(i => i.id === productId)) { location.hash = '#/orders'; return; }
+  const old = o.reviews[productId] || { rating: 0, title: '', text: '', name: o.customer.name.split(' ')[0] };
+  view.innerHTML = `<section class="panel narrow"><h1>Rate ${esc(p.name)}</h1><form class="fields" id="review">
+    <fieldset class="stars"><legend>Your rating</legend>${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" id="s${n}" value="${n}" ${old.rating === n ? 'checked' : ''} required><label for="s${n}" title="${n} stars">★</label>`).join('')}</fieldset>
+    <label class="field">Title (optional)<input name="title" maxlength="80" value="${esc(old.title)}"></label>
+    <label class="field">Review (optional)<textarea name="text" rows="4" maxlength="600">${esc(old.text)}</textarea></label>
+    <label class="field">Name shown with your review<input name="name" maxlength="40" required value="${esc(old.name)}"></label>
+    <p class="err" role="alert"></p><div class="actions"><button class="btn buy">Submit review</button><a class="btn line" href="#/order/${esc(o.id)}">Back</a></div></form></section>`;
+  $('#review').onsubmit = async e => {
+    e.preventDefault();
+    const mine = myOrders.find(x => x.id === id);
+    try {
+      await api('api/reviews', { ...Object.fromEntries(new FormData(e.target)), orderId: id, phone: mine.phone, productId });
+      await load(); toast('Thanks for your review'); location.hash = '#/p/' + encodeURIComponent(productId);
+    } catch (err) { $('.err').textContent = err.message; }
+  };
+}
+
 async function ordersPage() {
   const run = ++ordersRun;
-  view.innerHTML = `<div class="split"><section class="panel"><h2>My orders</h2><div id="list"><p class="muted">Loading…</p></div></section>
+  if (!$('#list')) view.innerHTML = `<div class="split"><section class="panel"><h2>My orders</h2><div id="list"><p class="muted">Loading…</p></div></section>
     <aside class="panel"><h2>Track another order</h2><form class="fields" id="track">
       <label class="field">Order number<input name="id" required></label><label class="field">Phone used at checkout<input name="phone" type="tel" required></label>
       <p class="err" role="alert"></p><button class="btn">Track</button></form></aside></div>`;
   $('#track').onsubmit = async e => {
     e.preventDefault();
-    try { $('#list').innerHTML = orderHTML(await api('api/track', Object.fromEntries(new FormData(e.target)))); $('.err').textContent = ''; }
+    const form = Object.fromEntries(new FormData(e.target));
+    try { const o = await api('api/track', form); remember(o.id, form.phone); location.hash = '#/order/' + o.id; }
     catch (err) { $('.err').textContent = err.message; }
   };
   const found = await Promise.all(myOrders.map(o => api('api/track', o).catch(() => null)));
   if (run !== ordersRun || !$('#list')) return;
-  $('#list').innerHTML = found.filter(Boolean).map(orderHTML).join('') || '<p class="muted">No orders from this device yet.</p>';
+  $('#list').innerHTML = found.filter(Boolean).map(orderCard).join('') || '<p class="muted">No orders from this device yet.</p>';
 }
 
 /* ---------- routing ---------- */
@@ -257,6 +351,7 @@ function route() {
   let arg = '';
   try { arg = decodeURIComponent(rest.join('/')); } catch {}
   paying = false;
+  ordersRun++;
   $$('#cats a').forEach(a => a.getAttribute('href') === location.hash ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   if (page === 'c') listing(arg, '');
   else if (page === 's') listing('', arg);
@@ -264,6 +359,8 @@ function route() {
   else if (page === 'cart') cartPage();
   else if (page === 'checkout') checkout();
   else if (page === 'orders') ordersPage();
+  else if (page === 'order') orderPage(arg);
+  else if (page === 'review') reviewPage(arg);
   else home();
   if (page !== 's') $('#q').value = '';
   else $('#q').value = arg;
@@ -293,7 +390,7 @@ async function load() {
 // redraw after owner changes, but never while someone is typing an address or paying
 async function refresh() {
   await load();
-  if (!paying && !/#\/(checkout|orders)/.test(location.hash)) route();
+  if (!paying && !/#\/(checkout|orders|review)/.test(location.hash)) route();
   if (location.hash === '#/orders') ordersPage();
 }
 try {
