@@ -72,7 +72,7 @@ const views = {
     const max = Math.max(...sales, 1);
     const unsaved = db.orders.filter(o => o.createdAt > lastBackup('orders')).length;
     return `<div class="top"><h1>Dashboard</h1></div>
-      ${unsaved ? `<div class="card notice"><b>${unsaved} order${unsaved > 1 ? 's are' : ' is'} not in your latest backup.</b> Open Backup and download your orders.</div>` : ''}
+      ${unsaved ? `<div class="card notice"><b>${unsaved} order${unsaved > 1 ? 's are' : ' is'} not in your latest backup.</b> Open Backup and download a full backup.</div>` : ''}
       <div class="stats">
         <div class="card"><span>Approved sales</span><b>${money(live.reduce((s, o) => s + o.total, 0))}</b></div>
         <div class="card"><span>Approved orders</span><b>${live.length}</b></div>
@@ -101,13 +101,15 @@ const views = {
   backup() {
     const when = kind => lastBackup(kind) ? 'Last downloaded on this device: ' + new Date(lastBackup(kind)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not downloaded on this device yet';
     return `<div class="top"><h1>Backup</h1></div>
+      <div class="card"><h3>Full backup</h3><p class="muted">Everything in one file: products with photos, orders, banners, store labels and settings, and the payment QR. It contains customer details, so keep it private.</p><p class="muted">${when('full')}</p>
+        <div class="finish"><button class="btn" data-export="full">Download full backup</button></div></div>
       <div class="card"><h3>Products</h3><p class="muted">All products with their photos, plus banners, store settings and payment QR.</p><p class="muted">${when('products')}</p>
-        <div class="finish"><button class="btn" data-export="products">Download products backup</button></div></div>
+        <div class="finish"><button class="btn alt" data-export="products">Download products backup</button></div></div>
       <div class="card"><h3>Orders</h3><p class="muted">Every order with customer details, UTR and payment screenshots. Keep these files private.</p><p class="muted">${when('orders')}</p>
-        <div class="finish"><button class="btn" data-export="orders">Download orders backup</button><button class="btn alt" id="sheet">Download for Excel (CSV)</button></div></div>
-      <div class="card"><h3>Restore</h3><p class="muted">After a server restart, choose a backup file here (.json). Restore products first, then orders.</p>
+        <div class="finish"><button class="btn alt" data-export="orders">Download orders backup</button><button class="btn alt" id="sheet">Download for Excel (CSV)</button></div></div>
+      <div class="card"><h3>Restore</h3><p class="muted">After a server restart, choose a backup file here (.json). A full backup brings back everything at once. With separate files, restore products first, then orders.</p>
         <div class="form"><label>Backup file<input type="file" id="restore" accept=".json,application/json"></label>
-        <label class="check"><input type="checkbox" id="prune" checked> For a products file, remove products and banners that are not in it</label>
+        <label class="check"><input type="checkbox" id="prune" checked> For a full or products file, remove products and banners that are not in it</label>
         <p id="progress" role="status"></p></div></div>`;
   },
   settings() {
@@ -352,7 +354,7 @@ async function download(kind, button) {
   try {
     const file = await api('export/' + kind);
     saveFile(`${kind}-backup-${today()}.json`, JSON.stringify(file), 'application/json');
-    try { localStorage.setItem('backup-' + kind, file.createdAt); } catch {}
+    try { for (const k of kind === 'full' ? ['full', 'products', 'orders'] : [kind]) localStorage.setItem('backup-' + k, file.createdAt); } catch {}
     render(); toast('Backup downloaded');
   } catch (e) { toast(e.message); button.disabled = false; }
 }
@@ -382,7 +384,7 @@ async function restoreFile(input) {
     catch (e) { errors.push(`${item.name || item.id || type}: ${e.message}`); }
   }
   // never delete anything if part of the file failed to load
-  if (prune && data.kind === 'products' && !errors.length)
+  if (prune && ['products', 'full'].includes(data.kind) && !errors.length)
     await api('restore', 'POST', { type: 'prune', products: data.products.map(p => p.id), banners: data.banners.map(b => b.id) });
   db = await api('data');
   input.disabled = false;

@@ -249,9 +249,10 @@ function inline(src) {
 function backup(kind) {
   const file = { app: 'store-backup', kind, createdAt: Date.now() };
   if (kind === 'orders') return { ...file, orders: db.orders };
-  return { ...file, settings: db.settings,
+  const shop = { ...file, settings: db.settings,
     products: db.products.map(p => ({ ...p, images: p.images.map(inline).filter(Boolean) })),
     banners: db.banners.map(b => ({ ...b, image: b.image ? inline(b.image) : '' })) };
+  return kind === 'full' ? { ...shop, orders: db.orders } : shop;
 }
 const STATUS = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 function cleanOrder(o) {
@@ -289,6 +290,9 @@ function restore({ type, item, products, banners }) {
   } else if (type === 'prune') {   // drop anything that was not in the backup file
     if (Array.isArray(products) && products.length) db.products = db.products.filter(p => products.includes(p.id));
     if (Array.isArray(banners)) db.banners = db.banners.filter(b => banners.includes(b.id));
+    // and put them back in the order the file had them
+    if (Array.isArray(products)) db.products.sort((a, b) => products.indexOf(a.id) - products.indexOf(b.id));
+    if (Array.isArray(banners)) db.banners.sort((a, b) => banners.indexOf(a.id) - banners.indexOf(b.id));
   } else throw new HttpError(400, 'Unknown record');
   return true;
 }
@@ -323,7 +327,7 @@ async function ownerApi(req, res, url) {
       orders: db.orders.map(({ screenshot, ...o }) => ({ ...o, hasScreenshot: !!screenshot })) });
   if (url === '/api/events' && req.method === 'GET') return sse(req, res, 'owner');
 
-  const ex = /^\/api\/export\/(products|orders)$/.exec(url);
+  const ex = /^\/api\/export\/(products|orders|full)$/.exec(url);
   if (ex && req.method === 'GET') return json(res, 200, backup(ex[1]));
   if (url === '/api/restore' && req.method === 'POST') {
     const added = restore(await readBody(req, 15e6));

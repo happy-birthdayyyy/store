@@ -35,3 +35,4 @@ Owner panel > Products > Download backup saves products with photos, banners and
 After a reset, use Restore backup. Orders and the owner password are not included.
 - Backup tab: download products (with photos) and orders, and restore them on a new or restarted server.
   Anything changed or ordered after your last download is not in the file.
+- Full backup: one file with products and photos, orders, banners, settings and QR. The owner password is not included.
