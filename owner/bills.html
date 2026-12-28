@@ -1,0 +1,1940 @@
+<title>TARGET bills</title>
+<meta name="claude:search" content="Shop billing and point-of-sale app. Make GST invoices, print receipts, manage products and stock, customers, payments, reports and backups, with owner and staff logins.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: fixed sidebar + content; billing is a two-column till with a sticky total panel */
+:root{--bg:#f3f5fa;--card:#fff;--ink:#141a2e;--muted:#626b85;--line:#e1e5ef;--soft:#f6f7fb;--accent:#2547d0;--accent-ink:#fff;--tint:#e9edfd;--good:#0f7a4c;--good-bg:#e2f5ec;--warn:#8f5b00;--warn-bg:#fff1d3;--bad:#b3261e;--bad-bg:#fdeae8;--till:#111833;--till-ink:#fff;--shadow:0 1px 2px rgba(20,26,46,.05),0 6px 18px rgba(20,26,46,.06);--font:'Inter',system-ui,'Segoe UI',sans-serif;--display:'Space Grotesk','Inter',system-ui,sans-serif;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0d1120;--card:#161b2e;--ink:#e9ecf7;--muted:#98a1bd;--line:#2a3150;--soft:#1c2238;--accent:#7b93ff;--accent-ink:#0b1024;--tint:#222b52;--good:#5fd39c;--good-bg:#13352a;--warn:#f2bd5c;--warn-bg:#3a2d10;--bad:#ff8f86;--bad-bg:#3d1a1b;--till:#05081a;--till-ink:#fff;--shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}h1{font-size:23px}h2{font-size:18px}h3{font-size:15px}
+p{margin:0}a{color:var(--accent)}small{display:block;font-size:12px}
+.muted{color:var(--muted)}.small{font-size:12px}.center{text-align:center}.pad{padding:22px 8px}.bad{color:var(--bad)!important}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mark{width:30px;height:30px;flex:none;fill:none;stroke:var(--accent);stroke-width:3}.mark .dot{fill:#ffb020;stroke:none}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0;max-width:100%;width:100%}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);flex:none}input[type=color]{height:40px;padding:4px}
+input:disabled,select:disabled{background:var(--soft);color:var(--muted)}.invalid{border-color:var(--bad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 13px;cursor:pointer;white-space:nowrap;transition:background .15s,transform .08s,border-color .15s}
+.btn:hover{border-color:var(--accent)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.6;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{background:var(--bad-bg);color:var(--bad);border-color:transparent}.btn.ghost{background:transparent;border-color:transparent;padding:7px 8px}.btn.ghost:hover{background:var(--tint)}
+.btn.block{width:100%}.btn.big{padding:14px 10px;font-size:15px;flex:1}
+.btn.loading::after{content:"";width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+.link{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:8px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row.between{justify-content:space-between;margin-top:8px}.row.end{justify-content:flex-end}.center-row{justify-content:center}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0;margin-bottom:10px}.field>span:first-child{font-size:12px;font-weight:600;color:var(--muted)}
+.check{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 12px}.checks.col{flex-direction:column}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}.span2{grid-column:span 2}
+.joined{display:flex}.joined input{border-radius:9px 0 0 9px}.joined select{width:auto;border-radius:0 9px 9px 0;border-left:0;padding-inline:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px;min-width:0}
+.card>h3{margin-bottom:10px}.card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;gap:12px;overflow-y:auto;z-index:20}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--display);font-size:17px;padding:0 5px;white-space:nowrap}.brand i{font-style:normal;color:var(--accent)}.brand.big{font-size:22px;margin-bottom:16px}
+.side nav{display:flex;flex-direction:column;gap:2px;flex:1}.side nav a{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;color:var(--muted);text-decoration:none;font-weight:600;white-space:nowrap}
+.side nav a:hover{background:var(--soft);color:var(--ink)}.side nav a.on{background:var(--tint);color:var(--accent)}
+.who{padding:0 8px}.who small{color:var(--muted)}
+.shell.collapsed{grid-template-columns:66px minmax(0,1fr)}.collapsed .side nav a span,.collapsed .brand b,.collapsed .who,.collapsed .side-foot .btn span{display:none}
+main{min-width:0}.top{display:flex;align-items:center;gap:8px;padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px));background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:15}
+.shop-name{flex:1;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}.mob,.scrim{display:none}
+.view{padding:18px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px));animation:rise .2s ease}
+.page-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.quick{margin-bottom:14px}.banner{background:var(--warn-bg);color:var(--warn);padding:8px 16px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.view .banner{border-radius:10px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:var(--shadow);min-width:0}.stat span{color:var(--muted);font-size:12px;font-weight:600}.stat strong{display:block;font:700 21px var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:3px}.stat small{color:var(--muted)}
+.dash{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.chart{width:100%;height:auto;display:block}.chart line{stroke:var(--line)}.chart text{fill:var(--muted);font-size:11px}.chart .bar{fill:var(--accent)}.chart .hit{fill:transparent}.chart g:hover .hit{fill:var(--tint);opacity:.5}
+.list,.bars{list-style:none;margin:0;padding:0}.list li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.bars li{display:grid;grid-template-columns:90px minmax(30px,1fr) auto;gap:10px;align-items:center;padding:7px 0}.track{height:9px;background:var(--soft);border-radius:5px;overflow:hidden}.track i{display:block;height:100%;background:var(--accent)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}td small{color:var(--muted)}.num{text-align:right;white-space:nowrap}.acts{text-align:right;white-space:nowrap}.rowlink{font-weight:700;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle;font-family:var(--font)}
+.pill.paid{background:var(--good-bg);color:var(--good)}.pill.partial,.pill.refunded{background:var(--warn-bg);color:var(--warn)}.pill.unpaid{background:var(--bad-bg);color:var(--bad)}.pill.cancelled{background:var(--soft);color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.filters>input[type=search]{flex:1 1 240px}.filters>select,.filters>input[type=date]{width:auto}.dates{display:flex;gap:8px}
+.prod{display:flex;gap:10px;align-items:center;min-width:180px}.prod img,.prod i,.results img,.results i{width:36px;height:36px;border-radius:8px;object-fit:cover;background:var(--soft);flex:none}
+.empty{text-align:center;padding:30px 12px;display:flex;flex-direction:column;align-items:center;gap:8px}.empty p{color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:3px;background:var(--soft);padding:3px;border-radius:10px}.seg button{flex:1;border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:6px 11px;border-radius:8px;cursor:pointer;white-space:nowrap}.seg button.on{background:var(--card);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:14px;border-bottom:1px solid var(--line)}.tabs a{padding:8px 12px;text-decoration:none;color:var(--muted);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent}.tabs a.on{color:var(--accent);border-color:var(--accent)}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}.pos-main{min-width:0}.pos-side{position:sticky;top:66px;min-width:0}
+.searchbox{position:relative;margin-bottom:10px}.searchbox>input{font-size:16px;padding:13px 14px;border:2px solid var(--accent)}
+.results{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.2);z-index:10;max-height:340px;overflow:auto;padding:4px}.results p{padding:10px}
+.results button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:7px;border-radius:8px;cursor:pointer}.results button span{flex:1;min-width:0}.results button.on,.results button:hover{background:var(--tint)}.results em{font-style:normal;font-weight:700}.results small{color:var(--muted)}
+.lines input.n,input.n{width:68px;text-align:right}input.n.w{width:92px}.lines td{padding:7px 5px}.lines .joined input.n{width:58px}.lines select{width:auto;padding-inline:4px}.lines td.item{min-width:130px}.lines .ic{width:16px;height:16px}
+.charge{display:flex;gap:8px;margin-bottom:8px}.charge input:first-child{flex:1}
+.till .trow{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-variant-numeric:tabular-nums}.till .trow.change{color:var(--good);font-weight:700;font-size:16px}
+.till .grand{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;background:var(--till);color:var(--till-ink);border-radius:11px;padding:12px 14px;margin:8px 0}.till .grand strong{font:700 28px var(--display);font-variant-numeric:tabular-nums}
+.methods{margin:12px 0 8px}#paybox .seg{margin-bottom:10px}.actions{display:flex;gap:8px;margin:8px 0}.note{background:var(--soft);border-radius:9px;padding:9px 11px;margin:8px 0;font-size:13px}
+.overlay{position:fixed;inset:0;background:rgba(8,11,24,.55);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));z-index:50}
+.dialog{background:var(--card);border-radius:16px;width:440px;max-width:100%;max-height:100%;display:flex;flex-direction:column;box-shadow:0 30px 70px rgba(0,0,0,.35);animation:rise .18s ease}.dialog.wide{width:860px}
+.dialog header,.dialog footer{display:flex;align-items:center;gap:8px;padding:12px 16px}.dialog header{justify-content:space-between;border-bottom:1px solid var(--line)}.dialog footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
+.dialog-body{padding:14px 16px;overflow:auto;min-height:0}.dialog-body>p{margin-bottom:10px}
+.form-error{color:var(--bad);background:var(--bad-bg);padding:8px 12px;border-radius:8px;margin:0 0 10px}.dialog .form-error{margin:0 16px 10px}
+.code{font:700 20px ui-monospace,monospace;text-align:center;background:var(--soft);padding:14px;border-radius:10px;user-select:all;overflow-wrap:anywhere}
+.done-total{font:700 34px var(--display);text-align:center}.done-change{text-align:center;font-size:18px;color:var(--good)}
+.doc-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}.doc-bar .field{width:150px}.doc-bar .row{margin-bottom:10px}
+.paper-wrap{background:var(--soft);padding:12px;border-radius:10px;overflow:auto}#paper{width:max-content;margin:0 auto;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+#toasts{position:fixed;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:80;pointer-events:none;max-width:100%}
+.toast{background:var(--till);color:var(--till-ink);border-left:5px solid #3ecf8e;border-radius:9px;padding:10px 15px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:360px;animation:rise .2s ease}.toast.err{border-left-color:#ff6b60}
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}.auth-card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:28px;width:390px;max-width:100%}.auth-card h1{margin-bottom:4px}.auth-card form{margin-top:16px}
+.spinner{width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:14px auto;animation:spin .8s linear infinite}
+.logo-preview{max-height:70px;width:max-content}kbd{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}code{overflow-wrap:anywhere}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes rise{from{transform:translateY(5px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:1150px){.pos{grid-template-columns:minmax(0,1fr)}.pos-side{position:static}.dash,.two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:800px){
+.shell,.shell.collapsed{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;height:auto;width:230px;transform:translateX(-105%);transition:transform .2s;padding-top:calc(14px + env(safe-area-inset-top,0px))}.open .side{transform:none}
+.open .scrim{display:block;position:fixed;inset:0;background:rgba(8,11,24,.5);z-index:18}.collapsed .side nav a span,.collapsed .brand b,.collapsed .who,.collapsed .side-foot .btn span{display:initial}
+.desk{display:none}.mob{display:inline-flex}.top .btn:not(.ghost) span{display:none}.grid2{grid-template-columns:minmax(0,1fr)}.span2{grid-column:auto}
+.lines table,.lines tbody{display:block}.lines thead{display:none}.lines tr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.lines td{border:0;padding:0}.lines td.item{flex:1 1 100%}.lines td.num{flex:1}
+}
+/* ---- printed documents: always black on white ---- */
+.inv{background:#fff;color:#16181d;padding:34px;font:12px/1.45 Inter,Arial,sans-serif;position:relative;text-align:left}
+.inv h1,.inv h2,.inv h3{font-family:'Space Grotesk',Arial,sans-serif;color:var(--inv)}.inv h1{font-size:21px}.inv h2{font-size:15px;letter-spacing:.08em}.inv h3{margin:16px 0 6px}.inv small{font-size:10px;color:#5b616e}
+.inv-head{display:flex;justify-content:space-between;gap:16px;border-bottom:3px solid var(--inv);padding-bottom:12px}.inv-shop{display:flex;gap:12px;min-width:0}.inv-shop img{width:62px;height:62px;object-fit:contain}.inv-meta{text-align:right;white-space:nowrap}
+.inv-cust{padding:12px 0}.inv table{width:100%;border-collapse:collapse}.inv td,.inv th{padding:6px 5px;border-bottom:1px solid #e3e5ea;color:#16181d;vertical-align:top}.inv th{border-bottom:1.5px solid var(--inv);color:var(--inv);font-size:10px;white-space:normal}.inv td small{color:#5b616e}.inv .num{text-align:right}
+.inv-bottom{display:flex;gap:20px;justify-content:space-between;margin-top:12px;align-items:flex-start}.inv-left{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.inv table.inv-totals{width:265px;flex:none}.inv table.inv-totals.full{width:100%}.inv-totals td{border:0;padding:3px 5px}.inv-totals tr.grand td{font-size:15px;font-weight:700;border-block:2px solid var(--inv)}.inv-totals tr.due td{font-weight:700}
+.inv-words{font-style:italic;margin-top:6px}.inv-foot{text-align:center;margin-top:22px;border-top:1px dashed #b9bdc7;padding-top:10px}.inv-terms{color:#5b616e;margin-bottom:6px;font-size:10px}
+.inv-stamp{position:absolute;top:42%;left:0;right:0;text-align:center;font:700 52px Arial;color:rgba(190,30,30,.28);transform:rotate(-18deg)}
+.inv.t-modern .inv-head{background:var(--inv);margin:-34px -34px 0;padding:26px 34px;border:0}.inv.t-modern .inv-head *{color:#fff}.inv.t-modern .inv-shop img{background:#fff;border-radius:8px;padding:3px}.inv.t-modern th{background:#f1f2f6}
+.inv.t-minimal{--inv:#16181d!important}.inv.t-minimal .inv-head{border-bottom-width:1px}
+.inv.p-A5{padding:22px;font-size:10.5px}.inv.p-A5 table.inv-totals{width:220px}.inv.p-A5.t-modern .inv-head{margin:-22px -22px 0;padding:18px 22px}
+.inv.narrow{padding:14px;font-size:11px}.inv.narrow .inv-head,.inv.narrow .inv-bottom,.inv.narrow .inv-shop{flex-direction:column;align-items:stretch;text-align:center;gap:6px}.inv.narrow .inv-shop{align-items:center}.inv.narrow .inv-meta{text-align:center}.inv.narrow table.inv-totals{width:100%}.inv.narrow h1{font-size:17px}.inv.narrow.t-modern .inv-head{margin:-14px -14px 0;padding:14px}
+.inv.narrow.p-80mm{--inv:#000!important}
+#render-area{position:fixed;left:-12000px;top:0}#print-area{display:none}
+@media print{
+:root{padding:0!important}body{background:#fff!important}#app,#modal,#toasts,#render-area{display:none!important}#print-area{display:block}
+#print-area .inv{width:100%!important;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}#print-area .inv.p-80mm{width:80mm!important;padding:3mm}#print-area .inv.t-modern .inv-head{margin:0;padding:12px}tr{break-inside:avoid}
+}
+.inv.narrow table.inv-totals td{text-align:left}.inv.narrow table.inv-totals td.num{text-align:right}
+.joined input{flex:1;width:100%}.joined select{flex:none;width:54px}.lines .joined input.n{flex:none;width:58px}
+.seg.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.seg.methods button{padding-inline:4px}
+</style>
+<style id="page-style"></style>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<div id="app"></div><div id="modal"></div><div id="toasts" aria-live="polite"></div><div id="print-area"></div><div id="render-area" aria-hidden="true"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+'use strict';
+/* core.js: money, calculations, derived data. Pure functions, no DOM.
+   All money is integer paise; quantities are integer thousandths; percents are integer hundredths. */
+const METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Credit'];
+const GST_RATES = [0, 5, 12, 18, 28];
+
+const toPaise = v => { const n = Number(String(v ?? '').replace(/,/g, '').trim() || 0); return Number.isFinite(n) ? Math.round(n * 100 + (n >= 0 ? 1e-7 : -1e-7)) : NaN; };
+const toMilli = v => { const n = Number(String(v ?? '').trim() || 0); return Number.isFinite(n) ? Math.round(n * 1000) : NaN; };
+const fromPaise = p => (p / 100).toFixed(2);
+const fromMilli = q => String(+(q / 1000).toFixed(3));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* disc = {type:'pct'|'amt', value} where value is hundredths of % or paise */
+function discountOf(base, disc) {
+  if (!disc || !disc.value) return 0;
+  const d = disc.type === 'pct' ? Math.round(base * disc.value / 10000) : disc.value;
+  return clamp(d, 0, base);
+}
+
+/* split `total` across weights so the parts add up exactly */
+function apportion(total, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!sum || !total) return weights.map(() => 0);
+  const raw = weights.map(w => total * w / sum);
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+  return out;
+}
+
+function computeBill(b) {
+  const lines = (b.lines || []).map(l => {
+    const gross = Math.round(l.rate * l.qty / 1000);
+    const itemDisc = discountOf(gross, l.disc);
+    return { gross, itemDisc, net: gross - itemDisc };
+  });
+  const subtotal = lines.reduce((a, l) => a + l.gross, 0);
+  const itemDiscount = lines.reduce((a, l) => a + l.itemDisc, 0);
+  const afterItems = subtotal - itemDiscount;
+  const overallDiscount = discountOf(afterItems, b.discount);
+  const shares = apportion(overallDiscount, lines.map(l => l.net));
+  lines.forEach((l, i) => {
+    const gst = b.lines[i].gst || 0;
+    l.share = shares[i];
+    const amt = l.net - l.share;
+    if (b.inclusive) { l.taxable = Math.round(amt * 100 / (100 + gst)); l.tax = amt - l.taxable; l.total = amt; }
+    else { l.taxable = amt; l.tax = Math.round(amt * gst / 100); l.total = amt + l.tax; }
+  });
+  const taxable = lines.reduce((a, l) => a + l.taxable, 0);
+  const tax = lines.reduce((a, l) => a + l.tax, 0);
+  const charges = (b.charges || []).reduce((a, c) => a + (c.amount || 0), 0);
+  const exact = lines.reduce((a, l) => a + l.total, 0) + charges;
+  const total = b.roundOff ? Math.round(exact / 100) * 100 : exact;
+  const slabs = {};
+  lines.forEach((l, i) => {
+    const g = b.lines[i].gst || 0;
+    slabs[g] = slabs[g] || { rate: g, taxable: 0, tax: 0 };
+    slabs[g].taxable += l.taxable; slabs[g].tax += l.tax;
+  });
+  return { lines, subtotal, itemDiscount, overallDiscount, discount: itemDiscount + overallDiscount, taxable, tax, charges, roundOff: total - exact, total, slabs: Object.values(slabs).sort((a, b) => a.rate - b.rate) };
+}
+
+const returnedQty = (b, i) => (b.returns || []).reduce((a, r) => a + r.lines.filter(x => x.i === i).reduce((s, x) => s + x.qty, 0), 0);
+const portion = (value, qty, from, to) => qty ? Math.round(value * to / qty) - Math.round(value * from / qty) : 0;
+
+/* value of returning `picks` [{i,qty}] given what was already returned */
+function returnValue(bill, picks) {
+  const c = computeBill(bill);
+  let amount = 0, tax = 0, taxable = 0;
+  const all = bill.lines.every((l, i) => returnedQty(bill, i) + (picks.find(p => p.i === i)?.qty || 0) >= l.qty);
+  picks.forEach(({ i, qty }) => {
+    const q = bill.lines[i].qty, before = returnedQty(bill, i);
+    amount += portion(c.lines[i].total, q, before, before + qty);
+    tax += portion(c.lines[i].tax, q, before, before + qty);
+    taxable += portion(c.lines[i].taxable, q, before, before + qty);
+  });
+  // when everything comes back, extra charges stay with the shop and rounding never over-refunds
+  const prior = (bill.returns || []).reduce((a, r) => a + r.amount, 0);
+  if (all) amount = c.total - c.charges - prior;
+  return { amount: clamp(amount, 0, c.total - prior), tax, taxable };
+}
+
+function billSummary(b) {
+  const c = computeBill(b);
+  const cancelled = b.status === 'cancelled';
+  const returned = (b.returns || []).reduce((a, r) => a + r.amount, 0);
+  const net = cancelled ? 0 : c.total - returned;
+  const paid = (b.payments || []).reduce((a, p) => a + p.amount, 0);
+  const balance = cancelled ? 0 : Math.max(0, net - paid);
+  const status = cancelled ? 'Cancelled' : (returned && net <= c.charges) ? 'Refunded' : balance === 0 ? 'Paid' : paid > 0 ? 'Partial' : 'Unpaid';
+  return { ...c, calc: c, returned, net, paid, balance, status };
+}
+
+/* quantity sold per product across live bills, net of returns */
+function soldMap(bills) {
+  const m = new Map();
+  for (const b of bills) {
+    if (b.status === 'cancelled') continue;
+    b.lines.forEach((l, i) => { if (l.pid) m.set(l.pid, (m.get(l.pid) || 0) + l.qty - returnedQty(b, i)); });
+  }
+  return m;
+}
+
+const invoiceNo = (prefix, seq) => `${prefix}${String(seq).padStart(4, '0')}`;
+const nextSeq = (bills, floor) => bills.reduce((m, b) => Math.max(m, b.seq || 0), floor || 0) + 1;
+
+const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const addDays = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return d.getTime(); };
+const startOfWeek = t => { const d = new Date(startOfDay(t)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+const startOfMonth = t => { const d = new Date(startOfDay(t)); d.setDate(1); return d.getTime(); };
+const startOfYear = t => { const d = new Date(startOfDay(t)); d.setMonth(0, 1); return d.getTime(); };
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const parseDay = s => { const [y, m, d] = String(s).split('-').map(Number); return y ? new Date(y, m - 1, d).getTime() : NaN; };
+
+/* [from, to) for a named range */
+function rangeOf(name, now, from, to) {
+  const t = startOfDay(now), end = addDays(t, 1);
+  if (name === 'today') return [t, end];
+  if (name === 'yesterday') return [addDays(t, -1), t];
+  if (name === 'week') return [startOfWeek(now), end];
+  if (name === 'month') return [startOfMonth(now), end];
+  if (name === 'year') return [startOfYear(now), end];
+  if (name === 'custom') {
+    const a = parseDay(from), b = parseDay(to);
+    return [Number.isNaN(a) ? 0 : a, Number.isNaN(b) ? 8.64e15 : addDays(b, 1)];
+  }
+  return [0, 8.64e15];
+}
+
+function buildReport(bills, products, [from, to]) {
+  const inRange = bills.filter(b => b.at >= from && b.at < to);
+  const live = inRange.filter(b => b.status !== 'cancelled');
+  const r = { bills: live.length, cancelled: inRange.length - live.length, revenue: 0, discounts: 0, gst: 0, returns: 0, outstanding: 0, collected: 0, profit: 0, noCostSales: 0, methods: {}, products: new Map(), customers: new Map(), days: new Map() };
+  METHODS.forEach(m => r.methods[m] = 0);
+  for (const b of live) {
+    const s = billSummary(b);
+    r.revenue += s.net; r.discounts += s.discount; r.returns += s.returned; r.outstanding += s.balance;
+    let gst = s.tax;
+    b.lines.forEach((l, i) => {
+      const back = returnedQty(b, i), qty = l.qty - back, c = s.calc.lines[i];
+      const taxable = c.taxable - portion(c.taxable, l.qty, 0, back);
+      const total = c.total - portion(c.total, l.qty, 0, back);
+      gst -= portion(c.tax, l.qty, 0, back);
+      if (l.cost != null) r.profit += taxable - Math.round(l.cost * qty / 1000);
+      else r.noCostSales += taxable;
+      const key = l.pid || 'custom:' + l.name.toLowerCase();
+      const p = r.products.get(key) || { name: l.name, qty: 0, sales: 0 };
+      p.qty += qty; p.sales += total; r.products.set(key, p);
+    });
+    r.gst += gst;
+    const ck = b.customerId || (b.cust?.name ? 'name:' + b.cust.name.toLowerCase() : 'walkin');
+    const cu = r.customers.get(ck) || { name: b.cust?.name || 'Walk-in customer', bills: 0, spent: 0, due: 0 };
+    cu.bills++; cu.spent += s.net; cu.due += s.balance; r.customers.set(ck, cu);
+    const d = r.days.get(dayKey(b.at)) || { bills: 0, sales: 0 };
+    d.bills++; d.sales += s.net; r.days.set(dayKey(b.at), d);
+    r.methods.Credit += s.balance;
+  }
+  for (const b of bills) for (const p of b.payments || []) if (p.at >= from && p.at < to) { r.collected += p.amount; if (p.method !== 'Credit') r.methods[p.method] += p.amount; }
+  r.average = r.bills ? Math.round(r.revenue / r.bills) : 0;
+  for (const p of products) if (!p.deleted && !r.products.has(p.id)) r.products.set(p.id, { name: p.name, qty: 0, sales: 0 });
+  const list = [...r.products.values()];
+  r.best = list.filter(p => p.qty > 0).sort((a, b) => b.qty - a.qty || b.sales - a.sales).slice(0, 10);
+  r.low = [...list].sort((a, b) => a.qty - b.qty || a.sales - b.sales).slice(0, 10);
+  r.topCustomers = [...r.customers.values()].sort((a, b) => b.spent - a.spent).slice(0, 15);
+  return r;
+}
+
+function parseCSVSafe(v) { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s; }
+function toCSV(rows) { return '﻿' + rows.map(r => r.map(v => { const s = parseCSVSafe(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n'); }
+
+if (typeof module !== 'undefined') module.exports = { toPaise, toMilli, computeBill, returnValue, billSummary, soldMap, apportion, nextSeq, invoiceNo, rangeOf, buildReport, toCSV, dayKey };
+/* store.js: persistence. Records are packed into chunk documents {items:{id:record}} so years of
+   bills stay inside the database limits, and each business action is a single document write. */
+const TABLES = ['products', 'customers', 'bills'];
+const CHUNK_LIMIT = 150000;
+const sizeOf = o => new TextEncoder().encode(JSON.stringify(o)).length;
+const uid = () => Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(36).padStart(2, '0')).join('');
+const copy = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function localBackend() {
+  const key = 'targetbills:';
+  const read = c => JSON.parse(localStorage.getItem(key + c) || '{}');
+  let notify = () => {};
+  window.addEventListener('storage', e => { if (e.key && e.key.startsWith(key)) notify(e.key.slice(key.length)); });
+  return {
+    kind: 'local',
+    async readAll(c) { return read(c); },
+    async write(c, id, data) {
+      const all = read(c); all[id] = data;
+      try { localStorage.setItem(key + c, JSON.stringify(all)); }
+      catch { throw new Error('This computer\'s storage is full. Download a backup, then remove large product images.'); }
+    },
+    async remove(c, id) { const all = read(c); delete all[id]; localStorage.setItem(key + c, JSON.stringify(all)); },
+    async lock() {},
+    watch(cols, cb) { notify = async c => cb(c, read(c)); cols.forEach(c => cb(c, read(c))); },
+  };
+}
+
+function cloudBackend(db) {
+  const holder = uid();
+  const toMap = snap => Object.fromEntries(snap.docs.map(d => [d.id, copy(d.data())]));
+  const retry = async fn => {
+    try { return await fn(); }
+    catch (e) { if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { await wait(900 + Math.random() * 600); return fn(); } throw e; }
+  };
+  return {
+    kind: 'cloud',
+    async readAll(c) {
+      const snap = await retry(() => db.collection(c).get());
+      if (snap.metadata && snap.metadata.fromCache) throw new Error('Cannot reach your saved data. Check the internet connection and try again.');
+      return toMap(snap);
+    },
+    write: (c, id, data) => retry(() => db.collection(c).doc(id).set(data)),
+    remove: (c, id) => retry(() => db.collection(c).doc(id).delete()),
+    /* short lease so two open windows cannot issue the same invoice number */
+    async lock() {
+      for (let i = 0; i < 20; i++) {
+        const r = await retry(() => db.doc('app/lock').acquire({ holder, ttlMs: 8000 }));
+        if (r.acquired) return;
+        await wait(500);
+      }
+      throw new Error('Another window is saving. Wait a few seconds and try again.');
+    },
+    watch(cols, cb, onError) {
+      cols.forEach(c => db.collection(c).onSnapshot(s => {
+        if (s.metadata && s.metadata.fromCache && !s.metadata.hasPendingWrites) return;
+        cb(c, toMap(s));
+      }, onError));
+    },
+  };
+}
+
+function createStore(backend) {
+  const data = { app: {}, products: new Map(), customers: new Map(), bills: new Map() };
+  let queue = Promise.resolve();
+  const serial = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const ingest = (c, docs) => {
+    if (c === 'app') { data.app = docs; return; }
+    const m = new Map();
+    Object.keys(docs).sort().forEach(k => Object.values(docs[k].items || {}).forEach(r => m.set(r.id, r)));
+    data[c] = m;
+  };
+
+  /* Read the stored chunks fresh, let `fn` decide the changes, write only the chunks touched.
+     fn(map) returns an array of records to upsert; {id, _remove:true} removes one. */
+  async function transact(table, fn) {
+    return serial(async () => {
+      await backend.lock();
+      const docs = copy(await backend.readAll(table));
+      const where = new Map(), map = new Map();
+      Object.keys(docs).sort().forEach(k => Object.values(docs[k].items || {}).forEach(r => { where.set(r.id, k); map.set(r.id, r); }));
+      const changes = await fn(map);
+      const dirty = new Set();
+      let keys = Object.keys(docs).sort();
+      const sizes = new Map(keys.map(k => [k, sizeOf(docs[k])]));
+      for (const rec of changes) {
+        let k = where.get(rec.id);
+        if (rec._remove) { if (k) { delete docs[k].items[rec.id]; dirty.add(k); } continue; }
+        const size = sizeOf(rec) + 40;
+        if (size > CHUNK_LIMIT) throw new Error('That record is too large to save. Use a smaller image or shorter notes.');
+        const old = k ? sizeOf(docs[k].items[rec.id]) : 0;
+        if (k && sizes.get(k) - old + size > 245000) { delete docs[k].items[rec.id]; dirty.add(k); k = null; }
+        if (!k) {
+          k = keys[keys.length - 1];
+          if (!k || sizes.get(k) + size > CHUNK_LIMIT) {
+            k = 'c' + String((k ? +k.slice(1) : 0) + 1).padStart(5, '0');
+            docs[k] = { items: {} }; keys.push(k); sizes.set(k, 20);
+          }
+          where.set(rec.id, k);
+        }
+        docs[k].items[rec.id] = rec;
+        sizes.set(k, sizes.get(k) - old + size);
+        dirty.add(k);
+      }
+      for (const k of dirty) await backend.write(table, k, docs[k]);
+      ingest(table, docs);
+      return changes;
+    });
+  }
+
+  return {
+    data,
+    kind: backend.kind,
+    transact,
+    put: (table, ...recs) => transact(table, () => recs),
+    remove: (table, id) => transact(table, () => [{ id, _remove: true }]),
+    /* change one record from its latest stored copy */
+    async mutate(table, id, fn) {
+      let out;
+      await transact(table, map => { const r = map.get(id); if (!r) throw new Error('This record no longer exists.'); out = fn(r) || r; return [out]; });
+      return out;
+    },
+    setApp(id, value) {
+      return serial(async () => { await backend.lock(); await backend.write('app', id, value); data.app = { ...data.app, [id]: copy(value) }; });
+    },
+    freshApp: () => backend.readAll('app'),
+    /* replace a whole table (restore) */
+    replace(table, records) {
+      return serial(async () => {
+        await backend.lock();
+        const old = Object.keys(await backend.readAll(table));
+        const docs = {}; let n = 1, size = 20, key = 'c00001';
+        for (const r of records) {
+          const s = sizeOf(r) + 40;
+          if (size + s > CHUNK_LIMIT && docs[key]) { key = 'c' + String(++n).padStart(5, '0'); size = 20; }
+          docs[key] = docs[key] || { items: {} };
+          docs[key].items[r.id] = r; size += s;
+        }
+        for (const [k, v] of Object.entries(docs)) { await backend.lock(); await backend.write(table, k, v); }
+        for (const k of old) if (!docs[k]) await backend.remove(table, k);
+        ingest(table, docs);
+      });
+    },
+    start(onChange, onError) {
+      const seen = new Set(), cols = ['app', ...TABLES];
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Your saved data has not loaded yet. Check the internet connection, then reopen the app.')), 20000);
+        backend.watch(cols, (c, docs) => {
+          ingest(c, docs);
+          if (seen.size < cols.length) { seen.add(c); if (seen.size === cols.length) { clearTimeout(timer); resolve(); } }
+          else onChange(c);
+        }, e => { clearTimeout(timer); reject(e); onError(e); });
+      });
+    },
+  };
+}
+
+/* ---- passwords: salted PBKDF2, never stored in plain text ---- */
+const hex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+async function hashSecret(secret, salt) {
+  salt = salt || hex(crypto.getRandomValues(new Uint8Array(16)));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 150000 }, key, 256);
+  return { salt, hash: hex(bits) };
+}
+const checkSecret = async (secret, rec) => !!rec && (await hashSecret(secret, rec.salt)).hash === rec.hash;
+const recoveryCode = () => hex(crypto.getRandomValues(new Uint8Array(8))).toUpperCase().match(/.{4}/g).join('-');
+/* ui.js: state, permissions, formatting, modals, toasts, files, shell, boot, login */
+let store, DESKTOP = null, DOWNLOADS = null;
+const HOSTED = !!(window.claude && window.claude.use);
+const VIEWS = {}, ACTIONS = {}, CHANGES = {};
+const ui = { user: null, route: 'dashboard', param: '', filters: {}, installable: false };
+
+const DEFAULT_SETTINGS = {
+  shopName: '', logo: '', address: '', phone: '', email: '', gstin: '', ownerName: '',
+  currency: '₹', prefix: 'INV-', defaultGst: 0, inclusive: false, roundOff: true, lowStock: 5, allowNegative: false,
+  footer: 'Thank you for shopping with us!', terms: '', accent: '#2547d0', template: 'classic', paper: 'A4', showSavings: true,
+  seqFloor: 0, lastBackup: 0,
+  perms: { dashboard: false, history: true, editBill: false, cancel: false, discount: true, price: false, products: false, customers: true, payments: true, reports: false, export: false },
+};
+const PERM_LABELS = {
+  dashboard: 'See sales totals on the dashboard', history: 'View bill history', editBill: 'Edit saved bills', cancel: 'Cancel or refund bills',
+  discount: 'Give discounts', price: 'Change prices and GST while billing', products: 'Add, edit and import products', customers: 'Edit and delete customers',
+  payments: 'Record payments', reports: 'View reports and profit', export: 'Export data',
+};
+
+const S = () => ({ ...DEFAULT_SETTINGS, ...(store.data.app.settings || {}), perms: { ...DEFAULT_SETTINGS.perms, ...(store.data.app.settings?.perms || {}) } });
+const users = () => store.data.app.users?.list || [];
+const isOwner = () => ui.user?.role === 'owner';
+const can = p => !!ui.user && (isOwner() || (p !== 'owner' && !!S().perms[p]));
+function need(p) { if (!can(p)) throw new Error('Your account does not have permission to do this. Ask the owner.'); }
+
+const bills = () => [...store.data.bills.values()].sort((a, b) => b.at - a.at || b.seq - a.seq);
+const products = () => [...store.data.products.values()].filter(p => !p.deleted).sort((a, b) => a.name.localeCompare(b.name));
+const customers = () => [...store.data.customers.values()].sort((a, b) => a.name.localeCompare(b.name));
+const stockOf = (p, sold) => p.stockBase - ((sold || soldMap(store.data.bills.values())).get(p.id) || 0);
+const lowStockList = () => { const sold = soldMap(store.data.bills.values()), d = S().lowStock * 1000; return products().map(p => ({ p, stock: stockOf(p, sold) })).filter(x => x.stock <= (x.p.low ?? d)).sort((a, b) => a.stock - b.stock); };
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (p, bare) => {
+  const cur = S().currency, s = (Math.abs(p) / 100).toLocaleString(cur === '₹' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (p < 0 ? '−' : '') + (bare ? '' : cur + (cur.length > 1 ? ' ' : '')) + s;
+};
+const fdate = t => new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+const ftime = t => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+const fdt = t => `${fdate(t)}, ${ftime(t)}`;
+
+const ICONS = {
+  dashboard: 'M4 13h6V4H4zm0 7h6v-5H4zm10 0h6v-9h-6zm0-16v5h6V4z', bill: 'M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4', history: 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2',
+  box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5m-9 5v8', users: 'M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M9 10.5a3.5 3.5 0 1 0 0-7 3.500 3.500 0 0 0 0 7m13 9.500v-1.500a4 4 0 0 0-3-3.900M16 3.600a3.500 3.500 0 0 1 0 6.800',
+  pay: 'M3 6h18v12H3zM3 10h18M7 15h3', chart: 'M4 20V10m6 10V4m6 16v-7m5 7H2', gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
+  plus: 'M12 5v14M5 12h14', print: 'M7 9V3h10v6M7 18H4v-7h16v7h-3M7 14h10v7H7z', down: 'M12 3v12m-5-5 5 5 5-5M4 21h16', trash: 'M4 7h16M9 7V4h6v3m-8 0 1 14h8l1-14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  menu: 'M4 6h16M4 12h16M4 18h16', moon: 'M20 14.5A8.5 8.5 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z', out: 'M10 4H4v16h6M15 8l4 4-4 4m4-4H9', x: 'M6 6l12 12M18 6 6 18', alert: 'M12 3 2 20h20zM12 10v4m0 3v.5', eye: 'M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+};
+const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const LOGO_MARK = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="8"/><circle class="dot" cx="16" cy="16" r="3"/></svg>';
+
+const btn = (label, act, o = {}) => `<button type="${o.type || 'button'}" class="btn ${o.cls || ''}" ${act ? `data-act="${act}"` : ''} ${o.id != null ? `data-id="${esc(o.id)}"` : ''} ${o.title ? `title="${esc(o.title)}" aria-label="${esc(o.title)}"` : ''}>${o.icon ? icon(o.icon) : ''}${label ? `<span>${esc(label)}</span>` : ''}</button>`;
+const field = (label, name, value = '', o = {}) => `<label class="field ${o.cls || ''}"><span>${esc(label)}</span>${o.options
+  ? `<select name="${name}" id="f-${name}">${o.options.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`
+  : o.area ? `<textarea name="${name}" id="f-${name}" rows="2" maxlength="${o.max || 500}">${esc(value)}</textarea>`
+    : `<input name="${name}" id="f-${name}" type="${o.type || 'text'}" value="${esc(value)}" maxlength="${o.max || 120}" ${o.attrs || ''}>`}</label>`;
+const check = (label, name, on) => `<label class="check"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><span>${esc(label)}</span></label>`;
+const pill = s => `<span class="pill ${s.toLowerCase()}">${s}</span>`;
+const empty = (title, text, action = '') => `<div class="empty">${LOGO_MARK}<h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
+const table = (heads, rows, o = {}) => `<div class="scroll"><table class="${o.cls || ''}"><thead><tr>${heads.map(h => `<th class="${h.startsWith('>') ? 'num' : ''}">${esc(h.replace(/^>/, ''))}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${heads.length}" class="muted center">${esc(o.empty || 'Nothing to show yet.')}</td></tr>`}</tbody></table></div>`;
+
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type; el.setAttribute('role', type === 'err' ? 'alert' : 'status'); el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), type === 'err' ? 7000 : 3200);
+}
+
+/* modal: onSubmit may throw to keep it open and show the message */
+let modalSubmit = null;
+function modal({ title, body, ok, okCls = 'primary', onSubmit, wide, extra = '' }) {
+  modalSubmit = onSubmit || null;
+  $('#modal').innerHTML = `<div class="overlay"><form class="dialog ${wide ? 'wide' : ''}" novalidate role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header><h2>${esc(title)}</h2>${btn('', 'close', { icon: 'x', cls: 'ghost', title: 'Close' })}</header>
+    <div class="dialog-body">${body}</div><p class="form-error" hidden></p>
+    <footer>${extra}${btn(ok ? 'Cancel' : 'Close', 'close')}${ok ? btn(ok, '', { type: 'submit', cls: okCls }) : ''}</footer></form></div>`;
+  $('#modal input:not([type=hidden]):not([type=file]):not([type=checkbox]), #modal select')?.focus();
+}
+function closeModal() { $('#modal').innerHTML = ''; modalSubmit = null; }
+function ask(title, message, ok, o = {}) {
+  return new Promise(resolve => {
+    modal({
+      title, ok, okCls: o.danger ? 'danger' : 'primary',
+      body: `<p>${esc(message)}</p>${o.type ? field(`Type ${o.type} to confirm`, 'confirm', '') : ''}`,
+      onSubmit: f => { if (o.type && f.confirm.value.trim().toUpperCase() !== o.type) throw new Error(`Type ${o.type} exactly to continue.`); resolve(true); },
+    });
+    ui.onClose = () => resolve(false);
+  });
+}
+
+async function busy(el, fn) {
+  if (el) { if (el.disabled) return; el.disabled = true; el.classList.add('loading'); }
+  try { return await fn(); }
+  catch (e) { console.error(e); toast(errorText(e), 'err'); }
+  finally { if (el) { el.disabled = false; el.classList.remove('loading'); } }
+}
+function errorText(e) {
+  if (e?.code === 'quota_exceeded') return 'Storage is full. Download a backup, then remove large product images.';
+  if (e?.code === 'invalid_argument') return 'This account cannot save changes. Open the app as its owner.';
+  if (e?.code) return `Could not save (${e.code}). Check the internet connection and try again.`;
+  return e?.message || 'Something went wrong. Try again.';
+}
+
+async function saveFile(filename, data) {
+  if (HOSTED) {
+    if (!DOWNLOADS) return toast('File downloads are not available in this view.', 'err'), false;
+    try { await DOWNLOADS.save({ filename, data }); toast(`Saved ${filename}`); return true; }
+    catch (e) { toast(e.code === 'declined' ? 'Download cancelled.' : `Could not download (${e.code || e.message}). Try again.`, 'err'); return false; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
+}
+const saveCSV = (name, rows) => saveFile(name + '.csv', toCSV(rows));
+function saveXLSX(name, sheets) {
+  if (!window.XLSX) return toast('The Excel library did not load. Use CSV, or reopen the app while online.', 'err');
+  const wb = XLSX.utils.book_new();
+  Object.entries(sheets).forEach(([n, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), n.slice(0, 31)));
+  return saveFile(name + '.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+}
+
+function readImage(file, max) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) return reject(new Error('Choose a PNG, JPG or WebP image.'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => reject(new Error('That image could not be read.'));
+    img.src = url;
+  });
+}
+
+/* ---- shell ---- */
+const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['new', 'New Bill', 'bill'], ['bills', 'Bill History', 'history', 'history'], ['products', 'Products', 'box'], ['customers', 'Customers', 'users'], ['payments', 'Payments', 'pay', 'payments'], ['reports', 'Reports', 'chart', 'reports'], ['shop', 'Settings', 'gear']];
+const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('tb-pref-' + k); localStorage.setItem('tb-pref-' + k, v); } catch { return null; } };
+
+function applyTheme() { const t = pref('theme') || 'light'; document.documentElement.dataset.theme = t; }
+
+function go(route, param = '') {
+  const h = '#' + route + (param ? '-' + param : '');
+  if (location.hash === h) { ui.route = route; ui.param = param; render(); }
+  else location.hash = h;
+}
+function readHash() {
+  const [r, ...rest] = location.hash.slice(1).split('-');
+  ui.route = VIEWS[r] ? r : 'dashboard'; ui.param = rest.join('-');
+}
+
+function render() {
+  if (!ui.user) return renderLogin();
+  const me = users().find(u => u.id === ui.user.id);
+  if (!me || me.active === false) { logout(); return; }
+  ui.user = me;
+  const allowed = NAV.filter(n => !n[3] || can(n[3]));
+  const navItem = NAV.find(n => n[0] === ui.route) || NAV.find(n => n[0] === ({ bill: 'bills', customer: 'customers' })[ui.route]);
+  if (navItem?.[3] && !can(navItem[3])) ui.route = 'dashboard';
+  const active = document.activeElement?.id, pos = document.activeElement?.selectionStart;
+  const s = S();
+  $('#app').innerHTML = `<div class="shell ${pref('collapsed') === '1' ? 'collapsed' : ''}">
+    <aside class="side">
+      <div class="brand">${LOGO_MARK}<b>TARGET <i>bills</i></b></div>
+      <nav>${allowed.map(([r, t, i]) => `<a href="#${r}" class="${navItem?.[0] === r ? 'on' : ''}" title="${t}">${icon(i)}<span>${t}</span></a>`).join('')}</nav>
+      <div class="side-foot"><div class="who"><b>${esc(me.name)}</b><small>${me.role === 'owner' ? 'Owner' : 'Staff'}</small></div>${btn('Log out', 'logout', { icon: 'out', cls: 'ghost', title: 'Log out' })}</div>
+    </aside>
+    <div class="scrim" data-act="drawer"></div>
+    <main>
+      <header class="top">
+        ${btn('', 'collapse', { icon: 'menu', cls: 'ghost desk', title: 'Collapse sidebar' })}${btn('', 'drawer', { icon: 'menu', cls: 'ghost mob', title: 'Open menu' })}
+        <div class="shop-name">${esc(s.shopName || 'My shop')}</div>
+        ${ui.installable ? btn('Install as app', 'install', { icon: 'down' }) : ''}
+        ${btn('', 'theme', { icon: 'moon', cls: 'ghost', title: 'Light or dark mode' })}
+        ${ui.route !== 'new' ? btn('New Bill', 'new-bill', { icon: 'plus', cls: 'primary', title: 'New bill (F2)' }) : ''}
+      </header>
+      ${store.kind === 'local' ? '<div class="banner">Data is being saved in this browser only. Download backups regularly from Settings.</div>' : ''}
+      <section class="view" id="view"></section>
+    </main></div>`;
+  VIEWS[ui.route]($('#view'));
+  if (active) { const el = document.getElementById(active); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
+}
+
+/* data arriving from another window: refresh, but never under a form the person is filling */
+let pending = 0;
+function onRemoteChange() {
+  clearTimeout(pending);
+  pending = setTimeout(() => {
+    if (!ui.user || $('#modal').innerHTML || ['new', 'shop'].includes(ui.route) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    render();
+  }, 250);
+}
+
+/* ---- login ---- */
+let failures = 0, lockedUntil = 0;
+function authCard(inner) { $('#app').innerHTML = `<div class="auth"><div class="auth-card"><div class="brand big">${LOGO_MARK}<b>TARGET <i>bills</i></b></div>${inner}</div></div>`; }
+function renderLogin() {
+  if (!users().length) {
+    authCard(`<h1>Set up your shop</h1><p class="muted">This creates the owner account. It has access to everything.</p>
+      <form data-form="setup" novalidate>${field('Shop name', 'shopName')}${field('Your name', 'name')}${field('Username', 'username', '', { attrs: 'autocomplete="username"' })}
+      ${field('Password (6 characters or more)', 'password', '', { type: 'password' })}${field('Repeat password', 'password2', '', { type: 'password' })}
+      <p class="form-error" hidden></p>${btn('Create owner account', '', { type: 'submit', cls: 'primary block' })}</form>`);
+  } else {
+    authCard(`<h1>Welcome back</h1><p class="muted">${esc(S().shopName)}</p>
+      <form data-form="login" novalidate>${field('Username', 'username', '', { attrs: 'autocomplete="username"' })}${field('Password', 'password', '', { type: 'password', attrs: 'autocomplete="current-password"' })}
+      <p class="form-error" hidden></p>${btn('Log in', '', { type: 'submit', cls: 'primary block' })}</form>
+      <button type="button" class="link" data-act="forgot">Forgot the owner password?</button>`);
+  }
+  $('#app input')?.focus();
+}
+function startSession(u) {
+  ui.user = u;
+  try { sessionStorage.setItem('tb-session', u.id); } catch {}
+  readHash(); render();
+}
+function logout() {
+  ui.user = null; closeModal();
+  try { sessionStorage.removeItem('tb-session'); } catch {}
+  location.hash = ''; renderLogin();
+}
+const FORMS = {
+  async setup(f) {
+    const v = n => f.elements[n].value.trim(), pw = f.elements.password.value;
+    if (!v('shopName') || !v('name') || !v('username')) throw new Error('Fill in the shop name, your name and a username.');
+    if (pw.length < 6) throw new Error('Use a password of at least 6 characters.');
+    if (pw !== f.elements.password2.value) throw new Error('The two passwords do not match.');
+    if (Object.keys((await store.freshApp()).users?.list || {}).length) throw new Error('This shop is already set up. Reload and log in.');
+    const code = recoveryCode();
+    const owner = { id: uid(), name: v('name'), username: v('username').toLowerCase(), role: 'owner', active: true, ...(await hashSecret(pw)), recovery: await hashSecret(code) };
+    await store.setApp('settings', { ...DEFAULT_SETTINGS, shopName: v('shopName'), ownerName: v('name') });
+    await store.setApp('users', { list: [owner] });
+    startSession(owner);
+    modal({ title: 'Save your recovery code', body: `<p>If you forget the owner password, this code is the only way to reset it. Write it down and keep it safe. It is shown once.</p><p class="code">${code}</p>` });
+  },
+  async login(f) {
+    if (Date.now() < lockedUntil) throw new Error('Too many wrong attempts. Wait 30 seconds.');
+    const name = f.elements.username.value.trim().toLowerCase();
+    const u = users().find(x => x.username === name && x.active !== false);
+    if (!(await checkSecret(f.elements.password.value, u))) {
+      if (++failures >= 5) { lockedUntil = Date.now() + 30000; failures = 0; }
+      throw new Error('Wrong username or password.');
+    }
+    failures = 0; startSession(u);
+  },
+};
+ACTIONS.forgot = () => modal({
+  title: 'Reset owner password', ok: 'Reset password',
+  body: field('Recovery code', 'code') + field('New password', 'password', '', { type: 'password' }),
+  onSubmit: async f => {
+    const list = copy(users()), owner = list.find(u => u.role === 'owner');
+    if (!(await checkSecret(f.code.value.trim().toUpperCase(), owner?.recovery))) throw new Error('That recovery code is not correct.');
+    if (f.password.value.length < 6) throw new Error('Use a password of at least 6 characters.');
+    Object.assign(owner, await hashSecret(f.password.value));
+    await store.setApp('users', { list });
+    toast('Password changed. Log in with the new password.');
+  },
+});
+
+Object.assign(ACTIONS, {
+  close: () => closeModal(),
+  logout: () => logout(),
+  collapse: () => { pref('collapsed', pref('collapsed') === '1' ? '0' : '1'); $('.shell').classList.toggle('collapsed'); },
+  drawer: () => $('.shell').classList.toggle('open'),
+  theme: () => { pref('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); applyTheme(); },
+  go: el => go(el.dataset.id),
+  install: async () => { const r = await DESKTOP.install.request(); if (r === 'installed') { ui.installable = false; render(); } },
+});
+
+/* ---- events ---- */
+function wireEvents() {
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    const fn = ACTIONS[el.dataset.act];
+    if (!fn) return;
+    if (el.dataset.act === 'close') { const c = ui.onClose; ui.onClose = null; closeModal(); c?.(); return; }
+    e.preventDefault();
+    let r;
+    try { r = fn(el, e); } catch (err) { toast(errorText(err), 'err'); return; }
+    if (r?.then) busy(el.tagName === 'BUTTON' ? el : null, () => r);
+  });
+  document.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, fromModal = !!f.closest('#modal'), submit = $('[type=submit]', f), err = $('.form-error', f);
+    const fn = fromModal ? modalSubmit : FORMS[f.dataset.form];
+    if (!fn || submit?.disabled) return;
+    if (submit) { submit.disabled = true; submit.classList.add('loading'); }
+    if (err) err.hidden = true;
+    const marker = f;
+    try {
+      const keep = await fn(fromModal ? f.elements : f);
+      // close only if the handler did not open a different dialog
+      if (fromModal && !keep && $('#modal form') === marker) { ui.onClose = null; closeModal(); }
+    } catch (x) {
+      console.error(x);
+      if (err && err.isConnected) { err.textContent = errorText(x); err.hidden = false; } else toast(errorText(x), 'err');
+    } finally { if (submit) { submit.disabled = false; submit.classList.remove('loading'); } }
+  });
+  const change = e => { const el = e.target.closest('[data-change]'); if (el) CHANGES[el.dataset.change]?.(el, e); };
+  document.addEventListener('input', e => { if (!/^(checkbox|radio|file)$/.test(e.target.type) && e.target.tagName !== 'SELECT') change(e); });
+  document.addEventListener('change', e => { if (/^(checkbox|radio|file)$/.test(e.target.type) || e.target.tagName === 'SELECT' || e.target.type === 'date') change(e); });
+  window.addEventListener('hashchange', () => { if (ui.user) { closeModal(); readHash(); render(); window.scrollTo(0, 0); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('#modal').innerHTML) { const c = ui.onClose; ui.onClose = null; closeModal(); c?.(); return; }
+    if (!ui.user || $('#modal').innerHTML) return;
+    if (e.key === 'F2') { e.preventDefault(); ACTIONS['new-bill'](); }
+    if (ui.route === 'new' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); $('[data-act="save-bill"]')?.click(); }
+    if (ui.route === 'new' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') { e.preventDefault(); $('[data-act="save-print"]')?.click(); }
+  });
+}
+
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2547d0'; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 17;
+  [82, 46].forEach(r => { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); });
+  g.fillStyle = '#ffb020'; g.beginPath(); g.arc(128, 128, 18, 0, 7); g.fill();
+  return c.toDataURL('image/png');
+}
+
+async function setupDesktop() {
+  try {
+    DESKTOP = await window.claude.use('desktop');
+    if (!DESKTOP) return;
+    DESKTOP.app?.dock?.setIcon(drawIcon()).catch(() => {});
+    if (!DESKTOP.window && (await DESKTOP.install?.state()) === 'available') { ui.installable = true; if (ui.user) onRemoteChange(); }
+  } catch (e) { console.warn(e); }
+}
+
+function fatal(message) { authCard(`<h1>Can't open your shop data</h1><p>${esc(message)}</p><button type="button" class="btn primary block" data-act="reload">Try again</button>`); }
+ACTIONS.reload = () => location.reload();
+
+async function boot() {
+  applyTheme(); wireEvents();
+  authCard('<div class="spinner" role="status" aria-label="Loading"></div><p class="muted center">Loading your shop…</p>');
+  try {
+    let backend;
+    if (HOSTED) {
+      setupDesktop();
+      window.claude.use('downloads').then(d => DOWNLOADS = d);
+      const db = await window.claude.use('db');
+      // never fall back to browser storage here: two separate sets of books would be worse than waiting
+      if (!db) return fatal('Saved storage is not available in this view. Sign in to Claude as the owner of this app and open it again.');
+      backend = cloudBackend(db);
+    } else backend = localBackend();
+    store = createStore(backend);
+    await store.start(onRemoteChange, e => toast(errorText(e), 'err'));
+    let sid; try { sid = sessionStorage.getItem('tb-session'); } catch {}
+    const u = users().find(x => x.id === sid && x.active !== false);
+    if (u) startSession(u); else renderLogin();
+  } catch (e) { console.error(e); fatal(errorText(e)); }
+}
+/* invoice.js: invoice and receipt layouts, preview, print, PDF */
+const PAPERS = { A4: { w: 794, mm: [210, 297] }, A5: { w: 559, mm: [148, 210] }, A6: { w: 397, mm: [105, 148] }, '80mm': { w: 302, mm: [80, 0] } };
+
+function words(paise) {
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const t = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const two = n => n < 20 ? a[n] : (t[n / 10 | 0] + ' ' + a[n % 10]).trim();
+  const num = n => {
+    let s = '';
+    if (n >= 1e7) { s += num(Math.floor(n / 1e7)) + ' Crore '; n %= 1e7; }
+    if (n >= 1e5) { s += two(Math.floor(n / 1e5)) + ' Lakh '; n %= 1e5; }
+    if (n >= 1000) { s += two(Math.floor(n / 1000)) + ' Thousand '; n %= 1000; }
+    if (n >= 100) { s += a[Math.floor(n / 100)] + ' Hundred '; n %= 100; }
+    return (s + two(n)).trim();
+  };
+  const r = Math.floor(paise / 100), p = paise % 100;
+  return `Rupees ${r ? num(r) : 'Zero'}${p ? ' and ' + two(p) + ' Paise' : ''} only`;
+}
+
+function shopHead(s) {
+  return `<div class="inv-shop">${s.logo ? `<img src="${esc(s.logo)}" alt="">` : ''}<div><h1>${esc(s.shopName)}</h1>
+    <p>${esc(s.address).replace(/\n/g, '<br>')}</p><p>${[s.phone && 'Ph: ' + esc(s.phone), s.email && esc(s.email)].filter(Boolean).join(' · ')}</p>${s.gstin ? `<p><b>GSTIN: ${esc(s.gstin)}</b></p>` : ''}</div></div>`;
+}
+
+function invoiceHTML(b, paper) {
+  const s = S(), x = billSummary(b), c = x.calc, narrow = paper === '80mm' || paper === 'A6';
+  const last = [...(b.payments || [])].reverse().find(p => p.amount > 0);
+  const method = b.method === 'Credit' && last ? `Credit, then ${last.method}` : b.method;
+  const discText = (l, i) => c.lines[i].itemDisc ? money(c.lines[i].itemDisc, true) + (l.disc.type === 'pct' ? ` (${l.disc.value / 100}%)` : '') : '–';
+  const items = narrow
+    ? `<table class="inv-items"><thead><tr><th>Item</th><th class="num">Amount</th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td><b>${esc(l.name)}</b><br><small>${fromMilli(l.qty)} × ${money(l.rate, true)}${c.lines[i].itemDisc ? ' · disc ' + discText(l, i) : ''} · GST ${l.gst}% ${money(c.lines[i].tax, true)}</small></td><td class="num">${money(c.lines[i].total, true)}</td></tr>`).join('')}</tbody></table>`
+    : `<table class="inv-items"><thead><tr><th>#</th><th>Product</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Discount</th><th class="num">Tax</th><th class="num">Total</th></tr></thead><tbody>${b.lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="num">${fromMilli(l.qty)}</td><td class="num">${money(l.rate, true)}</td><td class="num">${discText(l, i)}</td><td class="num">${money(c.lines[i].tax, true)}<br><small>${l.gst}%</small></td><td class="num">${money(c.lines[i].total, true)}</td></tr>`).join('')}</tbody></table>`;
+  const row = (k, v, cls = '') => `<tr class="${cls}"><td>${k}</td><td class="num">${v}</td></tr>`;
+  const totals = `<table class="inv-totals">
+    ${row('Subtotal', money(c.subtotal))}
+    ${c.itemDiscount ? row('Item discounts', '−' + money(c.itemDiscount)) : ''}
+    ${c.overallDiscount ? row('Bill discount', '−' + money(c.overallDiscount)) : ''}
+    ${b.inclusive ? row('Taxable value', money(c.taxable)) : ''}
+    ${b.interstate ? row(`IGST${b.inclusive ? ' (included)' : ''}`, money(c.tax)) : row(`CGST${b.inclusive ? ' (included)' : ''}`, money(Math.floor(c.tax / 2))) + row(`SGST${b.inclusive ? ' (included)' : ''}`, money(c.tax - Math.floor(c.tax / 2)))}
+    ${(b.charges || []).map(ch => row(esc(ch.label || 'Charges'), money(ch.amount))).join('')}
+    ${c.roundOff ? row('Round off', money(c.roundOff)) : ''}
+    ${row('Grand total', money(c.total), 'grand')}
+    ${x.returned ? row('Returned', '−' + money(x.returned)) : ''}
+    ${row(`Paid (${esc(method)})`, money(x.paid))}
+    ${b.tendered > 0 && b.change > 0 ? row('Cash received', money(b.tendered)) + row('Change returned', money(b.change)) : ''}
+    ${row('Balance due', money(x.balance), 'due')}</table>`;
+  const slabs = !narrow && c.tax ? `<table class="inv-slabs"><thead><tr><th>GST rate</th><th class="num">Taxable</th><th class="num">Tax</th></tr></thead><tbody>${c.slabs.map(g => `<tr><td>${g.rate}%</td><td class="num">${money(g.taxable, true)}</td><td class="num">${money(g.tax, true)}</td></tr>`).join('')}</tbody></table>` : '';
+  const cust = b.cust || {};
+  return `<article class="inv t-${esc(s.template)} ${narrow ? 'narrow' : ''} p-${paper}" style="--inv:${/^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : '#2547d0'};width:${PAPERS[paper].w}px">
+    ${b.status === 'cancelled' ? '<div class="inv-stamp">CANCELLED</div>' : ''}
+    <header class="inv-head">${shopHead(s)}<div class="inv-meta"><h2>${s.gstin ? 'TAX INVOICE' : 'INVOICE'}</h2><p><b>${esc(b.no)}</b></p><p>${fdt(b.at)}</p></div></header>
+    <section class="inv-cust"><small>Billed to</small><p><b>${esc(cust.name || 'Walk-in customer')}</b></p>${cust.phone ? `<p>Ph: ${esc(cust.phone)}</p>` : ''}${cust.address ? `<p>${esc(cust.address)}</p>` : ''}${cust.gstin ? `<p>GSTIN: ${esc(cust.gstin)}</p>` : ''}</section>
+    ${items}
+    <section class="inv-bottom"><div class="inv-left">${slabs}${!narrow ? `<p class="inv-words">${words(c.total)}</p>` : ''}${b.notes ? `<p><b>Notes:</b> ${esc(b.notes)}</p>` : ''}${s.showSavings && c.discount ? `<p class="inv-save">You saved ${money(c.discount)} on this bill.</p>` : ''}</div>${totals}</section>
+    <footer class="inv-foot">${s.terms ? `<p class="inv-terms">${esc(s.terms)}</p>` : ''}<p><b>${esc(s.footer)}</b></p></footer></article>`;
+}
+
+function receiptHTML(b, p, paper) {
+  const s = S(), x = billSummary(b), idx = b.payments.findIndex(q => q.id === p.id);
+  const paidThen = b.payments.slice(0, idx + 1).reduce((a, q) => a + q.amount, 0);
+  const row = (k, v, cls = '') => `<tr class="${cls}"><td>${k}</td><td class="num">${v}</td></tr>`;
+  return `<article class="inv t-${esc(s.template)} ${paper === '80mm' || paper === 'A6' ? 'narrow' : ''} p-${paper}" style="--inv:${/^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : '#2547d0'};width:${PAPERS[paper].w}px">
+    <header class="inv-head">${shopHead(s)}<div class="inv-meta"><h2>${p.amount < 0 ? 'REFUND VOUCHER' : 'PAYMENT RECEIPT'}</h2><p><b>${esc(p.no)}</b></p><p>${fdt(p.at)}</p></div></header>
+    <section class="inv-cust"><small>${p.amount < 0 ? 'Refunded to' : 'Received from'}</small><p><b>${esc(b.cust?.name || 'Walk-in customer')}</b></p>${b.cust?.phone ? `<p>Ph: ${esc(b.cust.phone)}</p>` : ''}</section>
+    <table class="inv-totals full">${row('Against invoice', esc(b.no))}${row('Invoice total', money(x.calc.total))}${row('Payment method', esc(p.method))}${p.ref ? row('Reference', esc(p.ref)) : ''}
+    ${row(p.amount < 0 ? 'Amount refunded' : 'Amount received', money(Math.abs(p.amount)), 'grand')}${row('Balance due after this', money(Math.max(0, (x.status === 'Cancelled' ? 0 : x.net) - paidThen)), 'due')}</table>
+    <p class="inv-words">${words(Math.abs(p.amount))}</p><footer class="inv-foot"><p><b>${esc(s.footer)}</b></p></footer></article>`;
+}
+
+/* document viewer with paper size, print and PDF */
+let doc = null;
+function openDocument(title, name, make, paper) {
+  doc = { name, make, paper: paper || S().paper };
+  modal({
+    title, wide: true,
+    body: `<div class="doc-bar">${field('Paper size', 'paper', doc.paper, { options: Object.keys(PAPERS) }).replace('<select', '<select data-change="paper"')}<div class="row">${btn('Print', 'print-doc', { icon: 'print', cls: 'primary' })}${btn('Download PDF', 'pdf-doc', { icon: 'down' })}</div></div><div class="paper-wrap"><div id="paper"></div></div>`,
+  });
+  drawDoc();
+}
+function drawDoc() {
+  const host = $('#paper'); if (!host) return;
+  host.innerHTML = doc.make(doc.paper);
+  const wrap = host.parentElement, w = PAPERS[doc.paper].w;
+  host.style.zoom = Math.min(1, (wrap.clientWidth - 24) / w) || 1;
+}
+CHANGES.paper = el => { doc.paper = el.value; drawDoc(); };
+const openInvoice = (id, paper) => { const b = store.data.bills.get(id); if (b) openDocument(`Invoice ${b.no}`, b.no, p => invoiceHTML(store.data.bills.get(id) || b, p), paper); };
+const openReceipt = (billId, payId) => { const b = store.data.bills.get(billId), p = b?.payments.find(x => x.id === payId); if (p) openDocument(`Receipt ${p.no}`, p.no, size => receiptHTML(b, p, size)); };
+
+async function printHTML(html, paper) {
+  const area = $('#print-area');
+  area.innerHTML = html;
+  const page = paper === '80mm' ? 'size: 80mm auto; margin: 0' : paper ? `size: ${paper}; margin: ${paper === 'A6' ? 4 : 8}mm` : 'size: A4; margin: 10mm';
+  $('#page-style').textContent = `@page { ${page} }`;
+  await Promise.all($$('img', area).map(i => i.decode?.().catch(() => {})));
+  if (DESKTOP?.window?.print) {
+    try { await DESKTOP.window.print(); }
+    catch { toast('The print dialog did not open. Click inside the app window, then press Print again.', 'err'); }
+  } else if (!HOSTED) window.print();
+  else toast('Printing works in the installed desktop app. Here, use Download PDF and print the file.', 'err');
+}
+ACTIONS['print-doc'] = () => printHTML(doc.make(doc.paper), doc.paper);
+
+/* render HTML off screen and put it in a PDF, breaking pages between table rows */
+async function htmlToPDF(html, paper) {
+  if (!window.html2canvas || !window.jspdf) throw new Error('The PDF library did not load. Reopen the app while online.');
+  const host = $('#render-area');
+  host.innerHTML = html;
+  const el = host.firstElementChild;
+  try {
+    await document.fonts?.ready;
+    await Promise.all($$('img', el).map(i => i.decode?.().catch(() => {})));
+    const scale = 2, canvas = await html2canvas(el, { scale, backgroundColor: '#ffffff', logging: false, windowWidth: 1200 });
+    const [wmm, hmm] = PAPERS[paper].mm, pxPerMm = canvas.width / wmm;
+    const { jsPDF } = window.jspdf;
+    if (!hmm) {
+      const h = Math.max(40, canvas.height / pxPerMm);
+      const pdf = new jsPDF({ unit: 'mm', format: [wmm, h], orientation: h >= wmm ? 'p' : 'l' });
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, wmm, canvas.height / pxPerMm);
+      return pdf.output('blob');
+    }
+    const pdf = new jsPDF({ unit: 'mm', format: [wmm, hmm] });
+    const top = el.getBoundingClientRect().top, margin = Math.round(8 * pxPerMm), pageH = Math.floor(hmm * pxPerMm);
+    const breaks = $$('tr, section, footer, h3', el).map(n => Math.round((n.getBoundingClientRect().top - top) * scale)).sort((a, b) => a - b);
+    let y = 0, page = 0;
+    while (y < canvas.height - 2) {
+      const room = pageH - (page ? margin : 0) - margin;
+      let end = canvas.height - y <= pageH - (page ? margin : 0) ? canvas.height : y + room;
+      if (end < canvas.height) { const fit = breaks.filter(b => b > y + room * 0.5 && b <= end).pop(); if (fit) end = fit; }
+      const slice = document.createElement('canvas'); slice.width = canvas.width; slice.height = end - y;
+      const g = slice.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, slice.width, slice.height); g.drawImage(canvas, 0, -y);
+      if (page) pdf.addPage([wmm, hmm]);
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.94), 'JPEG', 0, page ? margin / pxPerMm : 0, wmm, slice.height / pxPerMm);
+      y = end; page++;
+    }
+    return pdf.output('blob');
+  } finally { host.innerHTML = ''; }
+}
+ACTIONS['pdf-doc'] = async () => saveFile(`${doc.name}.pdf`.replace(/[^\w.\- ]+/g, '-'), await htmlToPDF(doc.make(doc.paper), doc.paper));
+/* billing.js: the New Bill / Edit Bill screen */
+let draft = null;
+const draftKey = () => 'tb-draft-' + (ui.user?.id || '');
+
+function blankDraft() {
+  const s = S();
+  return { id: uid(), editing: null, customerId: '', cust: { name: '', phone: '', address: '', gstin: '' }, lines: [], discount: { type: 'pct', value: 0 }, charges: [], notes: '', inclusive: s.inclusive, roundOff: s.roundOff, interstate: false, method: 'Cash', payMode: 'full', paidText: '', tenderText: '' };
+}
+function keepDraft() { try { sessionStorage.setItem(draftKey(), JSON.stringify(draft)); } catch {} }
+function loadDraft() {
+  if (draft && draft.owner === ui.user.id) return;
+  try { draft = JSON.parse(sessionStorage.getItem(draftKey())); } catch { draft = null; }
+  if (!draft) draft = blankDraft();
+  draft.owner = ui.user.id;
+}
+function clearDraft() { draft = blankDraft(); draft.owner = ui.user.id; keepDraft(); }
+
+ACTIONS['new-bill'] = async () => {
+  loadDraft();
+  if (draft.editing) { if (!(await ask('Leave this edit?', 'Your unsaved changes to the old bill will be discarded.', 'Discard changes', { danger: true }))) return; clearDraft(); }
+  go('new');
+};
+
+/* product line stays a snapshot so old invoices never change when prices do */
+function lineFrom(p) { return { pid: p.id, name: p.name, qty: 1000, rate: p.price, gst: p.gst, cost: p.cost, disc: { type: 'pct', value: 0 }, qtyText: '1', rateText: fromPaise(p.price), discText: '' }; }
+function addProduct(p) {
+  const l = draft.lines.find(x => x.pid === p.id);
+  if (l) { l.qty += 1000; l.qtyText = fromMilli(l.qty); }
+  else draft.lines.push(lineFrom(p));
+  drawLines(); drawTotals();
+}
+
+/* stock this bill may use = current stock plus what the saved version of it already holds */
+function availableFor(pid) {
+  const p = store.data.products.get(pid); if (!p) return null;
+  let a = stockOf(p);
+  const old = draft.editing && store.data.bills.get(draft.editing);
+  if (old) old.lines.forEach(l => { if (l.pid === pid) a += l.qty; });
+  return a;
+}
+
+VIEWS.new = el => {
+  loadDraft();
+  const s = S(), d = draft;
+  const editingNo = d.editing ? store.data.bills.get(d.editing)?.no : null;
+  if (d.editing && !editingNo) { clearDraft(); return VIEWS.new(el); }
+  el.innerHTML = `<div class="page-head"><h1>${editingNo ? 'Edit ' + esc(editingNo) : 'New Bill'}</h1><span class="muted">${editingNo ? 'The invoice number stays the same.' : 'Next number: ' + esc(invoiceNo(s.prefix, nextSeq([...store.data.bills.values()], s.seqFloor)))}</span></div>
+  <div class="pos">
+    <div class="pos-main">
+      <div class="card">
+        <div class="searchbox"><input id="psearch" type="search" placeholder="Scan barcode or type product name / code, then Enter" autocomplete="off" data-change="psearch" aria-label="Search or scan product">
+          <div id="presults" class="results" hidden></div></div>
+        <div class="row">${btn('Custom item', 'custom-item', { icon: 'plus' })}${can('products') ? btn('Add product', 'product-new', { icon: 'box' }) : ''}</div>
+        <div id="lines"></div>
+      </div>
+      <div class="card">
+        <h3>Customer</h3>
+        <div class="grid2">
+          ${field('Saved customer', 'pick', d.customerId, { options: [['', 'Walk-in / new customer'], ...customers().map(c => [c.id, c.name + (c.phone ? ' · ' + c.phone : '')])] }).replace('<select', '<select data-change="pick-customer"')}
+          ${field('Customer name', 'cname', d.cust.name).replace('<input', '<input data-change="cust" data-k="name"')}
+          ${field('Phone number', 'cphone', d.cust.phone, { max: 20 }).replace('<input', '<input data-change="cust" data-k="phone" inputmode="tel"')}
+          ${field('GSTIN (optional)', 'cgstin', d.cust.gstin, { max: 15 }).replace('<input', '<input data-change="cust" data-k="gstin"')}
+          ${field('Address', 'caddress', d.cust.address, { cls: 'span2', max: 250 }).replace('<input', '<input data-change="cust" data-k="address"')}
+        </div>
+        <p class="muted small">A new name entered here is saved to Customers with the bill.</p>
+      </div>
+      <div class="card">
+        <h3>Extra charges and notes</h3>
+        <div id="charges"></div>
+        <div class="row">${btn('Delivery', 'add-charge', { icon: 'plus', id: 'Delivery' })}${btn('Packaging', 'add-charge', { icon: 'plus', id: 'Packaging' })}${btn('Other charge', 'add-charge', { icon: 'plus', id: '' })}</div>
+        ${field('Notes on invoice', 'notes', d.notes, { area: true }).replace('<textarea', '<textarea data-change="notes"')}
+      </div>
+    </div>
+    <div class="pos-side"><div class="card till">
+      <div class="grid2">
+        ${can('discount') ? `<label class="field"><span>Bill discount</span><span class="joined"><input id="f-odisc" inputmode="decimal" value="${d.discount.value ? d.discount.value / 100 : ''}" data-change="odisc" placeholder="0"><select data-change="odisc-type" aria-label="Discount type"><option value="pct" ${d.discount.type === 'pct' ? 'selected' : ''}>%</option><option value="amt" ${d.discount.type === 'amt' ? 'selected' : ''}>${esc(s.currency)}</option></select></span></label>` : ''}
+        ${field('GST type', 'inter', d.interstate ? '1' : '', { options: [['', 'CGST + SGST'], ['1', 'IGST (other state)']] }).replace('<select', '<select data-change="interstate"')}
+      </div>
+      <div class="checks">${check('Prices include GST', 'inclusive', d.inclusive).replace('<input', '<input data-change="flag"')}${check('Round off total', 'roundOff', d.roundOff).replace('<input', '<input data-change="flag"')}</div>
+      <div id="totals"></div>
+      <div id="paybox"></div>
+      <div class="actions">${btn('SAVE BILL', 'save-bill', { cls: 'big', title: 'Save bill (Ctrl+S)' })}${btn('SAVE & PRINT', 'save-print', { cls: 'big primary', icon: 'print', title: 'Save and print (Ctrl+P)' })}</div>
+      <div class="row end">${btn(d.editing ? 'Discard edit' : 'Clear bill', 'clear-bill', { cls: 'ghost' })}</div>
+    </div></div>
+  </div>`;
+  drawLines(); drawCharges(); drawPaybox(); drawTotals();
+  $('#psearch').addEventListener('keydown', searchKeys);
+  if (window.innerWidth > 900) $('#psearch').focus();
+};
+
+function drawLines() {
+  const host = $('#lines'); if (!host) return;
+  if (!draft.lines.length) { host.innerHTML = '<p class="muted center pad">No items yet. Scan a barcode, search a product or add a custom item.</p>'; return; }
+  const price = can('price'), disc = can('discount');
+  host.innerHTML = table(['Item', 'Qty', 'Rate', 'Discount', 'GST', '>Total', ''], draft.lines.map((l, i) => `<tr>
+    <td class="item"><b>${esc(l.name)}</b>${l.pid ? `<small id="stk-${i}"></small>` : '<small class="muted">Custom item</small>'}</td>
+    <td><input id="q-${i}" class="n" inputmode="decimal" value="${esc(l.qtyText)}" data-change="line" data-i="${i}" data-k="qty" aria-label="Quantity"></td>
+    <td><input id="r-${i}" class="n w" inputmode="decimal" value="${esc(l.rateText)}" data-change="line" data-i="${i}" data-k="rate" ${price || !l.pid ? '' : 'disabled'} aria-label="Rate"></td>
+    <td><span class="joined"><input id="d-${i}" class="n" inputmode="decimal" value="${esc(l.discText)}" placeholder="0" data-change="line" data-i="${i}" data-k="disc" ${disc ? '' : 'disabled'} aria-label="Discount"><select data-change="line-dtype" data-i="${i}" ${disc ? '' : 'disabled'} aria-label="Discount type"><option value="pct" ${l.disc.type === 'pct' ? 'selected' : ''}>%</option><option value="amt" ${l.disc.type === 'amt' ? 'selected' : ''}>${esc(S().currency)}</option></select></span></td>
+    <td><select data-change="line-gst" data-i="${i}" ${price || !l.pid ? '' : 'disabled'} aria-label="GST rate">${GST_RATES.map(g => `<option ${g === l.gst ? 'selected' : ''} value="${g}">${g}%</option>`).join('')}</select></td>
+    <td class="num" id="lt-${i}"></td>
+    <td>${btn('', 'del-line', { id: i, icon: 'trash', cls: 'ghost', title: 'Remove item' })}</td></tr>`), { cls: 'lines' });
+}
+
+function drawCharges() {
+  $('#charges').innerHTML = draft.charges.map((c, i) => `<div class="charge"><input id="cl-${i}" value="${esc(c.label)}" placeholder="Charge name" maxlength="40" data-change="charge" data-i="${i}" data-k="label" aria-label="Charge name"><input id="ca-${i}" class="n w" inputmode="decimal" value="${esc(c.text)}" placeholder="0.00" data-change="charge" data-i="${i}" data-k="amount" aria-label="Charge amount">${btn('', 'del-charge', { id: i, icon: 'x', cls: 'ghost', title: 'Remove charge' })}</div>`).join('');
+}
+
+function paidAlready() { const b = draft.editing && store.data.bills.get(draft.editing); return b ? billSummary(b).paid : 0; }
+
+function drawPaybox() {
+  const d = draft, host = $('#paybox');
+  if (d.editing) {
+    host.innerHTML = `<p class="note">Already received: <b>${money(paidAlready())}</b>. Collect more from Payments after saving. If the new total is lower, the extra is recorded as a refund by ${esc(d.method === 'Credit' ? 'Cash' : d.method)}.</p>`;
+    return;
+  }
+  const modes = [['full', 'Paid in full'], ['partial', 'Part paid'], ['unpaid', 'Unpaid']];
+  host.innerHTML = `<div class="seg methods">${METHODS.map(m => `<button type="button" class="${d.method === m ? 'on' : ''}" data-act="method" data-id="${m}">${m}</button>`).join('')}</div>
+    ${d.method === 'Credit' ? '<p class="note">Credit sale: the full amount stays as balance due.</p>' : `<div class="seg">${modes.map(([v, t]) => `<button type="button" class="${d.payMode === v ? 'on' : ''}" data-act="paymode" data-id="${v}">${t}</button>`).join('')}</div>`}
+    ${d.method !== 'Credit' && d.payMode === 'partial' ? field('Amount paid now', 'paid', d.paidText).replace('<input', '<input data-change="paid" inputmode="decimal"') : ''}
+    ${d.method === 'Cash' && d.payMode === 'full' ? field('Cash received (for change)', 'tender', d.tenderText).replace('<input', '<input data-change="tender" inputmode="decimal" placeholder="Exact amount"') : ''}`;
+}
+
+function paymentPlan(total) {
+  const d = draft;
+  if (d.editing) { const paid = Math.min(paidAlready(), total); return { paid, change: 0, tendered: 0 }; }
+  if (d.method === 'Credit' || d.payMode === 'unpaid') return { paid: 0, change: 0, tendered: 0 };
+  if (d.payMode === 'partial') return { paid: toPaise(d.paidText), change: 0, tendered: 0 };
+  const tendered = d.method === 'Cash' && d.tenderText.trim() ? toPaise(d.tenderText) : 0;
+  return { paid: total, tendered, change: tendered > total ? tendered - total : 0, short: tendered && tendered < total };
+}
+
+function drawTotals() {
+  const host = $('#totals'); if (!host) return;
+  keepDraft();
+  const c = computeBill(draft), pay = paymentPlan(c.total);
+  c.lines.forEach((l, i) => {
+    const cell = $('#lt-' + i); if (cell) cell.textContent = money(l.total);
+    const st = $('#stk-' + i), ln = draft.lines[i];
+    if (st && ln.pid) { const a = availableFor(ln.pid); st.textContent = a == null ? '' : `${fromMilli(a)} in stock`; st.className = a != null && ln.qty > a ? 'bad' : 'muted'; }
+  });
+  const row = (k, v, cls = '') => `<div class="trow ${cls}"><span>${k}</span><span>${v}</span></div>`;
+  const paid = Number.isNaN(pay.paid) ? 0 : pay.paid;
+  host.innerHTML = row(`Subtotal (${draft.lines.length} items)`, money(c.subtotal))
+    + row('Item discounts', '−' + money(c.itemDiscount)) + row('Bill discount', '−' + money(c.overallDiscount))
+    + row(draft.inclusive ? 'GST (included)' : 'GST', money(c.tax)) + (c.charges ? row('Extra charges', money(c.charges)) : '') + (c.roundOff ? row('Round off', money(c.roundOff)) : '')
+    + `<div class="grand"><span>Grand total</span><strong>${money(c.total)}</strong></div>`
+    + row('Amount paid', money(paid)) + row('Balance due', money(Math.max(0, c.total - paid)), c.total - paid > 0 ? 'bad' : '')
+    + (pay.change ? row('Return change', money(pay.change), 'change') : '') + (pay.short ? row('Cash received is short by', money(c.total - pay.tendered), 'bad') : '');
+}
+
+/* ---- search and barcode ---- */
+let hits = [], hi = 0;
+function findProducts(q) {
+  q = q.trim().toLowerCase(); if (!q) return [];
+  return products().filter(p => [p.name, p.sku, p.barcode, p.category].some(v => String(v || '').toLowerCase().includes(q))).slice(0, 8);
+}
+function drawResults() {
+  const box = $('#presults'), q = $('#psearch').value.trim();
+  if (!q) { box.hidden = true; return; }
+  const sold = soldMap(store.data.bills.values());
+  box.hidden = false;
+  box.innerHTML = hits.length ? hits.map((p, i) => `<button type="button" class="${i === hi ? 'on' : ''}" data-act="pick-product" data-id="${p.id}">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${esc(p.sku || '')} · ${fromMilli(stockOf(p, sold))} in stock</small></span><em>${money(p.price)}</em></button>`).join('')
+    : `<p class="muted">No product matches “${esc(q)}”. Use Custom item${can('products') ? ' or Add product' : ''}.</p>`;
+}
+CHANGES.psearch = el => { hits = findProducts(el.value); hi = 0; drawResults(); };
+function pickProduct(p) { const i = $('#psearch'); i.value = ''; hits = []; $('#presults').hidden = true; addProduct(p); i.focus(); }
+function searchKeys(e) {
+  if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hi + 1, hits.length - 1); drawResults(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(hi - 1, 0); drawResults(); }
+  else if (e.key === 'Escape') { $('#presults').hidden = true; }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const q = e.target.value.trim().toLowerCase(); if (!q) return;
+    // scanners type the code then Enter: an exact code always wins over a name match
+    const exact = products().find(p => String(p.barcode || '').toLowerCase() === q) || products().find(p => String(p.sku || '').toLowerCase() === q);
+    const p = exact || hits[hi];
+    if (p) pickProduct(p); else toast(`No product with code or name “${q}”.`, 'err');
+  }
+}
+
+ACTIONS['pick-product'] = el => pickProduct(store.data.products.get(el.dataset.id));
+ACTIONS['del-line'] = el => { draft.lines.splice(+el.dataset.id, 1); drawLines(); drawTotals(); };
+ACTIONS['add-charge'] = el => { draft.charges.push({ label: el.dataset.id, amount: 0, text: '' }); drawCharges(); keepDraft(); $('#ca-' + (draft.charges.length - 1)).focus(); };
+ACTIONS['del-charge'] = el => { draft.charges.splice(+el.dataset.id, 1); drawCharges(); drawTotals(); };
+ACTIONS.method = el => { draft.method = el.dataset.id; drawPaybox(); drawTotals(); };
+ACTIONS.paymode = el => { draft.payMode = el.dataset.id; drawPaybox(); drawTotals(); };
+ACTIONS['clear-bill'] = async () => {
+  if ((draft.lines.length || draft.cust.name) && !(await ask(draft.editing ? 'Discard this edit?' : 'Clear this bill?', 'The items and customer details on screen will be removed. Saved bills are not affected.', 'Clear', { danger: true }))) return;
+  const wasEditing = draft.editing; clearDraft();
+  if (wasEditing) go('bill', wasEditing); else render();
+};
+ACTIONS['custom-item'] = () => modal({
+  title: 'Custom item', ok: 'Add to bill',
+  body: field('Item name', 'name') + `<div class="grid2">${field('Quantity', 'qty', '1', { attrs: 'inputmode="decimal"' })}${field('Rate', 'rate', '', { attrs: 'inputmode="decimal"' })}${field('GST %', 'gst', S().defaultGst, { options: GST_RATES })}${field('Purchase cost (optional)', 'cost', '', { attrs: 'inputmode="decimal"' })}</div>`,
+  onSubmit: f => {
+    const name = f.name.value.trim(), qty = toMilli(f.qty.value), rate = toPaise(f.rate.value);
+    if (!name) throw new Error('Enter the item name.');
+    if (!(qty > 0)) throw new Error('Quantity must be more than 0.');
+    if (!(rate >= 0) || f.rate.value.trim() === '') throw new Error('Enter a rate of 0 or more.');
+    const cost = f.cost.value.trim() ? toPaise(f.cost.value) : null;
+    if (cost != null && !(cost >= 0)) throw new Error('Cost must be a number.');
+    draft.lines.push({ pid: null, name, qty, rate, gst: +f.gst.value, cost, disc: { type: 'pct', value: 0 }, qtyText: fromMilli(qty), rateText: fromPaise(rate), discText: '' });
+    drawLines(); drawTotals();
+  },
+});
+
+const safeNum = (v, fn) => { const n = fn(v); return n >= 0 && n < 1e12 ? n : NaN; };
+CHANGES.line = el => {
+  const l = draft.lines[+el.dataset.i], k = el.dataset.k, v = el.value;
+  if (k === 'qty') { l.qtyText = v; l.qty = safeNum(v, toMilli) || 0; }
+  if (k === 'rate') { l.rateText = v; l.rate = safeNum(v, toPaise) || 0; }
+  if (k === 'disc') { l.discText = v; l.disc.value = safeNum(v, toPaise) || 0; }
+  el.classList.toggle('invalid', Number.isNaN(safeNum(v, toPaise)));
+  drawTotals();
+};
+CHANGES['line-dtype'] = el => { draft.lines[+el.dataset.i].disc.type = el.value; drawTotals(); };
+CHANGES['line-gst'] = el => { draft.lines[+el.dataset.i].gst = +el.value; drawTotals(); };
+CHANGES.odisc = el => { draft.discount.value = safeNum(el.value, toPaise) || 0; el.classList.toggle('invalid', Number.isNaN(safeNum(el.value, toPaise))); drawTotals(); };
+CHANGES['odisc-type'] = el => { draft.discount.type = el.value; drawTotals(); };
+CHANGES.charge = el => { const c = draft.charges[+el.dataset.i]; if (el.dataset.k === 'label') c.label = el.value; else { c.text = el.value; c.amount = safeNum(el.value, toPaise) || 0; el.classList.toggle('invalid', Number.isNaN(safeNum(el.value, toPaise))); } drawTotals(); };
+CHANGES.notes = el => { draft.notes = el.value; keepDraft(); };
+CHANGES.cust = el => { draft.cust[el.dataset.k] = el.value; keepDraft(); };
+CHANGES.interstate = el => { draft.interstate = !!el.value; keepDraft(); };
+CHANGES.flag = el => { draft[el.name] = el.checked; drawTotals(); };
+CHANGES.paid = el => { draft.paidText = el.value; drawTotals(); };
+CHANGES.tender = el => { draft.tenderText = el.value; drawTotals(); };
+CHANGES['pick-customer'] = el => {
+  const c = store.data.customers.get(el.value);
+  draft.customerId = c?.id || '';
+  draft.cust = { name: c?.name || '', phone: c?.phone || '', address: c?.address || '', gstin: c?.gstin || '' };
+  ['name', 'phone', 'address', 'gstin'].forEach(k => $('#f-c' + k).value = draft.cust[k]);
+  keepDraft();
+};
+
+/* ---- validate and save ---- */
+function validateDraft() {
+  const d = draft;
+  if (!d.lines.length) throw new Error('Add at least one item.');
+  for (const l of d.lines) {
+    if (!(safeNum(l.qtyText, toMilli) > 0)) throw new Error(`Enter a quantity above 0 for ${l.name}.`);
+    if (Number.isNaN(safeNum(l.rateText, toPaise)) || l.rateText.trim() === '') throw new Error(`Enter a valid rate for ${l.name}.`);
+    if (Number.isNaN(safeNum(l.discText, toPaise))) throw new Error(`The discount for ${l.name} is not a number.`);
+    if (l.disc.type === 'pct' && l.disc.value > 10000) throw new Error(`Discount for ${l.name} cannot exceed 100%.`);
+    if (l.disc.type === 'amt' && l.disc.value > Math.round(l.rate * l.qty / 1000)) throw new Error(`Discount for ${l.name} is more than its amount.`);
+  }
+  if (d.discount.type === 'pct' && d.discount.value > 10000) throw new Error('Bill discount cannot exceed 100%.');
+  if (d.charges.some(c => Number.isNaN(safeNum(c.text, toPaise)))) throw new Error('Extra charges must be numbers of 0 or more.');
+  const c = computeBill(d);
+  if (d.discount.type === 'amt' && d.discount.value > c.subtotal - c.itemDiscount) throw new Error('Bill discount is more than the bill amount.');
+  const phone = d.cust.phone.trim(), gstin = d.cust.gstin.trim().toUpperCase();
+  if (phone && !/^\+?[\d\s-]{6,18}$/.test(phone)) throw new Error('Enter a valid phone number.');
+  if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]{3}$/.test(gstin)) throw new Error('GSTIN should be 15 characters, like 29ABCDE1234F1Z5.');
+  const pay = paymentPlan(c.total);
+  if (!d.editing && d.method !== 'Credit' && d.payMode === 'partial' && !(pay.paid > 0 && pay.paid < c.total)) throw new Error('Part payment must be more than 0 and less than the total.');
+  if (pay.short) throw new Error('Cash received is less than the total. Choose Part paid instead.');
+  if (c.total - pay.paid > 0 && !d.cust.name.trim()) throw new Error('Enter the customer name for a bill with a balance due.');
+  if (!S().allowNegative) {
+    const need = new Map();
+    d.lines.forEach(l => { if (l.pid) need.set(l.pid, (need.get(l.pid) || 0) + l.qty); });
+    for (const [pid, q] of need) {
+      const a = availableFor(pid), old = d.editing ? store.data.bills.get(d.editing).lines.filter(l => l.pid === pid).reduce((s, l) => s + l.qty, 0) : 0;
+      if (a != null && q > a && q > old) throw new Error(`Only ${fromMilli(a)} of ${store.data.products.get(pid).name} in stock. Reduce the quantity or update the stock.`);
+    }
+  }
+  return pay;
+}
+
+/* find or create the customer record for the typed details */
+async function resolveCustomer() {
+  const d = draft, cust = { name: d.cust.name.trim(), phone: d.cust.phone.trim(), address: d.cust.address.trim(), gstin: d.cust.gstin.trim().toUpperCase() };
+  if (!cust.name) return { cust, customerId: '' };
+  const digits = v => String(v || '').replace(/\D/g, '');
+  let id = '';
+  await store.transact('customers', map => {
+    const found = (d.customerId && map.get(d.customerId)) || [...map.values()].find(c => cust.phone ? digits(c.phone) === digits(cust.phone) && c.name.toLowerCase() === cust.name.toLowerCase() : !c.phone && c.name.toLowerCase() === cust.name.toLowerCase());
+    if (found) { id = found.id; return []; }
+    id = 'cu' + d.id;
+    return [{ id, ...cust, email: '', createdAt: Date.now() }];
+  });
+  return { cust, customerId: id };
+}
+
+async function saveDraft() {
+  const d = draft, s = S();
+  if (d.editing) need('editBill');
+  const pay = validateDraft();
+  const { cust, customerId } = await resolveCustomer();
+  const lines = d.lines.map(l => ({ pid: l.pid, name: l.name, qty: l.qty, rate: l.rate, gst: l.gst, cost: l.cost ?? null, disc: { ...l.disc } }));
+  const body = { cust, customerId, lines, discount: { ...d.discount }, charges: d.charges.filter(c => c.amount > 0).map(c => ({ label: c.label.trim() || 'Charges', amount: c.amount })), notes: d.notes.trim(), inclusive: d.inclusive, roundOff: d.roundOff, interstate: d.interstate };
+  const now = Date.now(), by = ui.user.name;
+  let saved;
+  await store.transact('bills', map => {
+    if (d.editing) {
+      const old = map.get(d.editing);
+      if (!old || old.status === 'cancelled' || (old.returns || []).length) throw new Error('This bill was cancelled or returned and can no longer be edited.');
+      saved = { ...old, ...body, history: [...(old.history || []), { at: now, by, action: 'Edited', note: `Total ${money(computeBill(old).total)} → ${money(computeBill(body).total)}` }] };
+      const total = computeBill(saved).total, paid = billSummary(old).paid;
+      if (paid > total) saved.payments = [...old.payments, { id: uid(), no: `${old.no}-P${old.payments.length + 1}`, at: now, by, method: old.method === 'Credit' ? 'Cash' : old.method, amount: total - paid, ref: 'Bill edited' }];
+      return [saved];
+    }
+    if (map.has(d.id)) { saved = map.get(d.id); return []; } // a retried save must not create a second bill
+    const seq = nextSeq([...map.values()], S().seqFloor), no = invoiceNo(s.prefix, seq);
+    saved = { id: d.id, seq, no, at: now, by, status: 'active', method: d.method, ...body, tendered: pay.tendered, change: pay.change, returns: [], history: [],
+      payments: pay.paid > 0 ? [{ id: uid(), no: `${no}-P1`, at: now, by, method: d.method, amount: pay.paid, ref: '' }] : [] };
+    return [saved];
+  });
+  const edited = !!d.editing;
+  clearDraft();
+  toast(edited ? `${saved.no} updated` : `${saved.no} saved`);
+  return saved;
+}
+
+ACTIONS['save-bill'] = async () => {
+  const change = draft.editing ? 0 : paymentPlan(computeBill(draft).total).change;
+  const b = await saveDraft();
+  render();
+  modal({ title: `${b.no} saved`, body: `<p class="done-total">${money(billSummary(b).total)}</p>${change ? `<p class="done-change">Return change: <b>${money(change)}</b></p>` : ''}`, extra: btn('View / Print', 'open-invoice', { id: b.id, icon: 'eye' }) });
+};
+ACTIONS['save-print'] = async () => {
+  const b = await saveDraft();
+  render();
+  openInvoice(b.id);
+  await printHTML(invoiceHTML(b, S().paper), S().paper);
+};
+ACTIONS['open-invoice'] = el => openInvoice(el.dataset.id);
+/* views.js: dashboard, bill history, bill detail, payments */
+function chart(series, label) {
+  const W = 720, H = 220, L = 58, B = 26, T = 10;
+  const max = Math.max(...series.map(s => s.value), 0);
+  if (!max) return '<p class="muted center pad">No sales in this period yet.</p>';
+  const pow = Math.pow(10, Math.floor(Math.log10(max / 4))), step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(v => v * 4 >= max), top = step * 4;
+  const short = p => { const r = p / 100; return r >= 1e7 ? +(r / 1e7).toFixed(1) + 'Cr' : r >= 1e5 ? +(r / 1e5).toFixed(1) + 'L' : r >= 1000 ? +(r / 1000).toFixed(1) + 'k' : String(+r.toFixed(0)); };
+  const y = v => T + (H - T - B) * (1 - v / top), slot = (W - L) / series.length, bw = Math.min(34, slot * 0.62);
+  const grid = [0, 1, 2, 3, 4].map(i => `<line x1="${L}" x2="${W}" y1="${y(step * i)}" y2="${y(step * i)}"/><text x="${L - 8}" y="${y(step * i) + 4}" text-anchor="end">${short(step * i)}</text>`).join('');
+  const every = Math.ceil(series.length / 12);
+  const bars = series.map((s, i) => { const x = L + slot * i + (slot - bw) / 2, h = y(0) - y(s.value), r = Math.min(4, h); return `<g><title>${esc(s.full || s.label)}: ${money(s.value)}</title><rect class="hit" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/><path class="bar" d="M${x} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>${i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(s.label)}</text>` : ''}</g>`; }).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${bars}</svg>`;
+}
+function salesSeries(kind, list) {
+  const now = Date.now(), out = [];
+  const n = kind === 'daily' ? 14 : 12;
+  for (let i = n - 1; i >= 0; i--) {
+    let from, to, label, full;
+    if (kind === 'daily') { from = addDays(startOfDay(now), -i); to = addDays(from, 1); label = new Date(from).getDate() + ' ' + new Date(from).toLocaleDateString('en-IN', { month: 'short' }); full = fdate(from); }
+    else if (kind === 'weekly') { from = addDays(startOfWeek(now), -7 * i); to = addDays(from, 7); label = new Date(from).getDate() + ' ' + new Date(from).toLocaleDateString('en-IN', { month: 'short' }); full = 'Week of ' + fdate(from); }
+    else { const d = new Date(startOfMonth(now)); d.setMonth(d.getMonth() - i); from = d.getTime(); d.setMonth(d.getMonth() + 1); to = d.getTime(); label = new Date(from).toLocaleDateString('en-IN', { month: 'short' }); full = new Date(from).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
+    out.push({ label, full, value: list.filter(b => b.at >= from && b.at < to).reduce((a, b) => a + billSummary(b).net, 0) });
+  }
+  return out;
+}
+
+const custCell = b => esc(b.cust?.name || 'Walk-in customer');
+const rowLink = (route, id, text) => `<a class="rowlink" href="#${route}-${esc(id)}">${esc(text)}</a>`;
+
+VIEWS.dashboard = el => {
+  const all = bills(), now = Date.now(), see = can('dashboard');
+  const live = all.filter(b => b.status !== 'cancelled'), sum = l => l.reduce((a, b) => a + billSummary(b).net, 0);
+  const today = live.filter(b => b.at >= startOfDay(now)), month = live.filter(b => b.at >= startOfMonth(now));
+  const pendingAmt = live.reduce((a, b) => a + billSummary(b).balance, 0), low = lowStockList();
+  const s = S(), hour = new Date().getHours(), kind = ui.filters.chart || 'daily';
+  const backupOld = isOwner() && all.length && now - s.lastBackup > 7 * 864e5;
+  const stat = (k, v, sub = '') => `<div class="stat"><span>${k}</span><strong>${v}</strong><small>${sub}</small></div>`;
+  el.innerHTML = `<div class="page-head"><div><h1>Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${esc(ui.user.name.split(' ')[0])}</h1><span class="muted">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div></div>
+    <div class="row quick">${btn('New Bill', 'new-bill', { icon: 'plus', cls: 'primary' })}${can('products') ? btn('Add Product', 'product-new', { icon: 'box' }) : ''}${btn('Add Customer', 'customer-new', { icon: 'users' })}${can('history') ? btn('View Bills', 'go', { id: 'bills', icon: 'history' }) : ''}${can('reports') ? btn('Reports', 'go', { id: 'reports', icon: 'chart' }) : ''}</div>
+    ${backupOld ? `<div class="banner warn">${s.lastBackup ? 'Your last backup was ' + fdate(s.lastBackup) + '.' : 'You have not downloaded a backup yet.'} ${btn('Download backup', 'backup', { icon: 'down' })}</div>` : ''}
+    ${see ? `<div class="stats">${stat("Today's sales", money(sum(today)), `${today.length} bills today`)}${stat('This month', money(sum(month)), `${month.length} bills`)}${stat('Total revenue', money(sum(live)), 'All time, after returns')}${stat('Total bills', live.length, `${all.length - live.length} cancelled`)}${stat('Pending payments', money(pendingAmt), `${live.filter(b => billSummary(b).balance > 0).length} bills open`)}${stat('Customers', store.data.customers.size, 'Saved customers')}</div>` : ''}
+    <div class="dash">
+      ${see ? `<div class="card"><div class="card-head"><h3>Sales overview</h3><div class="seg">${[['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([v, t]) => `<button type="button" class="${kind === v ? 'on' : ''}" data-act="chart-kind" data-id="${v}">${t}</button>`).join('')}</div></div>${chart(salesSeries(kind, live), kind + ' sales')}</div>` : ''}
+      <div class="card"><div class="card-head"><h3>Low stock</h3>${low.length ? `<span class="pill partial">${low.length}</span>` : ''}</div>
+        ${low.length ? `<ul class="list">${low.slice(0, 8).map(x => `<li><span>${esc(x.p.name)}</span><span class="pill ${x.stock <= 0 ? 'unpaid' : 'partial'}">${x.stock <= 0 ? 'Out of stock' : fromMilli(x.stock) + ' left'}</span></li>`).join('')}</ul>${low.length > 8 ? `<a href="#products">See all ${low.length}</a>` : ''}` : `<p class="muted pad">${store.data.products.size ? 'All products are above their low-stock level.' : 'Add products to track stock.'}</p>`}</div>
+    </div>
+    <div class="card"><h3>Recent transactions</h3>${all.length ? table(['Invoice', 'Customer', 'Date', 'Method', 'Status', '>Amount'], all.slice(0, 8).map(b => { const x = billSummary(b); return `<tr><td>${can('history') ? rowLink('bill', b.id, b.no) : esc(b.no)}</td><td>${custCell(b)}</td><td>${fdt(b.at)}</td><td>${esc(b.method)}</td><td>${pill(x.status)}</td><td class="num">${money(x.total)}</td></tr>`; })) : empty('No bills yet', 'Your first sale will show up here.', btn('Create the first bill', 'new-bill', { icon: 'plus', cls: 'primary' }))}</div>`;
+};
+ACTIONS['chart-kind'] = el => { ui.filters.chart = el.dataset.id; render(); };
+
+/* ---- bill history ---- */
+const RANGES = [['all', 'All time'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom range']];
+function filteredBills() {
+  const f = ui.filters, q = (f.bq || '').trim().toLowerCase(), [from, to] = rangeOf(f.brange || 'all', Date.now(), f.bfrom, f.bto);
+  return bills().filter(b => b.at >= from && b.at < to
+    && (!q || [b.no, b.cust?.name, b.cust?.phone].some(v => String(v || '').toLowerCase().includes(q)))
+    && (!f.bstatus || billSummary(b).status === f.bstatus));
+}
+VIEWS.bills = el => {
+  const f = ui.filters;
+  el.innerHTML = `<div class="page-head"><h1>Bill History</h1><div class="row">${can('export') ? btn('CSV', 'bills-csv', { icon: 'down' }) + btn('Excel', 'bills-xlsx', { icon: 'down' }) : ''}</div></div>
+    <div class="card filters">
+      <input type="search" id="bq" placeholder="Invoice number, customer or phone" value="${esc(f.bq || '')}" data-change="bfilter" data-k="bq" aria-label="Search bills">
+      <select data-change="bfilter" data-k="brange" aria-label="Date range">${RANGES.map(([v, t]) => `<option value="${v}" ${f.brange === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <span class="dates" ${f.brange === 'custom' ? '' : 'hidden'}><input type="date" value="${esc(f.bfrom || '')}" data-change="bfilter" data-k="bfrom" aria-label="From date"><input type="date" value="${esc(f.bto || '')}" data-change="bfilter" data-k="bto" aria-label="To date"></span>
+      <select data-change="bfilter" data-k="bstatus" aria-label="Status"><option value="">Any status</option>${['Paid', 'Partial', 'Unpaid', 'Refunded', 'Cancelled'].map(v => `<option ${f.bstatus === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    </div><div class="card" id="billrows"></div><div id="reversals"></div>`;
+  drawBills(); drawReversals();
+};
+function drawBills() {
+  const list = filteredBills(), show = list.slice(0, ui.filters.blimit || 100);
+  $('#billrows').innerHTML = table(['Invoice', 'Customer', 'Date', '>Total', '>Balance', 'Status', ''], show.map(b => { const x = billSummary(b); return `<tr><td>${rowLink('bill', b.id, b.no)}</td><td>${custCell(b)}<small>${esc(b.cust?.phone || '')}</small></td><td>${fdt(b.at)}</td><td class="num">${money(x.total)}</td><td class="num">${money(x.balance)}</td><td>${pill(x.status)}</td><td class="acts">${btn('', 'open-invoice', { id: b.id, icon: 'print', cls: 'ghost', title: 'Print or download ' + b.no })}</td></tr>`; }), { empty: 'No bills match these filters.' })
+    + `<div class="row between"><span class="muted">${list.length} bills · ${money(list.reduce((a, b) => a + billSummary(b).net, 0))}</span>${list.length > show.length ? btn('Show more', 'more-bills') : ''}</div>`;
+}
+function drawReversals() {
+  const rows = bills().flatMap(b => (b.history || []).filter(h => h.action === 'Cancelled' || h.action === 'Returned').map(h => ({ b, h }))).sort((a, b) => b.h.at - a.h.at);
+  $('#reversals').innerHTML = rows.length ? `<div class="card"><h3>Cancellation and refund history</h3>${table(['Date', 'Invoice', 'Action', 'Details', 'By'], rows.slice(0, 100).map(({ b, h }) => `<tr><td>${fdt(h.at)}</td><td>${rowLink('bill', b.id, b.no)}</td><td>${h.action}</td><td>${esc(h.note)}</td><td>${esc(h.by)}</td></tr>`))}</div>` : '';
+}
+CHANGES.bfilter = el => { ui.filters[el.dataset.k] = el.value; ui.filters.blimit = 100; $('.dates').hidden = ui.filters.brange !== 'custom'; drawBills(); };
+ACTIONS['more-bills'] = () => { ui.filters.blimit = (ui.filters.blimit || 100) + 200; drawBills(); };
+
+const billRows = list => [['Invoice', 'Date', 'Time', 'Customer', 'Phone', 'GSTIN', 'Subtotal', 'Discount', 'GST', 'Charges', 'Total', 'Returned', 'Paid', 'Balance', 'Method', 'Status'],
+  ...list.map(b => { const x = billSummary(b), n = v => v / 100; return [b.no, dayKey(b.at), ftime(b.at), b.cust?.name || '', b.cust?.phone || '', b.cust?.gstin || '', n(x.subtotal), n(x.discount), n(x.tax), n(x.charges), n(x.total), n(x.returned), n(x.paid), n(x.balance), b.method, x.status]; })];
+const itemRows = list => [['Invoice', 'Date', 'Item', 'Qty', 'Rate', 'Item discount', 'GST %', 'GST', 'Total'],
+  ...list.flatMap(b => { const c = computeBill(b); return b.lines.map((l, i) => [b.no, dayKey(b.at), l.name, l.qty / 1000, l.rate / 100, c.lines[i].itemDisc / 100, l.gst, c.lines[i].tax / 100, c.lines[i].total / 100]); })];
+ACTIONS['bills-csv'] = () => { need('export'); return saveCSV('bills-' + dayKey(Date.now()), billRows(filteredBills())); };
+ACTIONS['bills-xlsx'] = () => { need('export'); const l = filteredBills(); return saveXLSX('bills-' + dayKey(Date.now()), { Bills: billRows(l), Items: itemRows(l) }); };
+
+/* ---- one bill ---- */
+VIEWS.bill = el => {
+  const b = store.data.bills.get(ui.param);
+  if (!b || !can('history')) { el.innerHTML = empty('Bill not found', 'It may belong to a different backup.', btn('Back to bills', 'go', { id: 'bills' })); return; }
+  const x = billSummary(b), live = b.status !== 'cancelled';
+  el.innerHTML = `<div class="page-head"><div><h1>${esc(b.no)} ${pill(x.status)}</h1><span class="muted">${fdt(b.at)} · billed by ${esc(b.by)}</span></div>
+    <div class="row">${btn('Print / PDF', 'open-invoice', { id: b.id, icon: 'print', cls: 'primary' })}
+    ${live && x.balance > 0 && can('payments') ? btn('Record payment', 'pay-bill', { id: b.id, icon: 'pay' }) : ''}
+    ${live && !(b.returns || []).length && can('editBill') ? btn('Edit', 'edit-bill', { id: b.id, icon: 'edit' }) : ''}
+    ${live && x.status !== 'Refunded' && can('cancel') ? btn('Return items', 'return-bill', { id: b.id }) + btn('Cancel bill', 'cancel-bill', { id: b.id, cls: 'danger' }) : ''}</div></div>
+    <div class="stats">${[['Total', x.total], ['Returned', x.returned], ['Paid', x.paid], ['Balance due', x.balance]].map(([k, v]) => `<div class="stat"><span>${k}</span><strong>${money(v)}</strong></div>`).join('')}</div>
+    <div class="card"><h3>${custCell(b)}</h3><p class="muted">${esc([b.cust?.phone, b.cust?.address, b.cust?.gstin].filter(Boolean).join(' · '))}</p>
+      ${table(['Item', '>Qty', '>Returned', '>Rate', '>Total'], b.lines.map((l, i) => `<tr><td>${esc(l.name)}</td><td class="num">${fromMilli(l.qty)}</td><td class="num">${fromMilli(returnedQty(b, i))}</td><td class="num">${money(l.rate)}</td><td class="num">${money(x.calc.lines[i].total)}</td></tr>`))}</div>
+    <div class="card"><h3>Payments</h3>${table(['Receipt', 'Date', 'Method', 'Reference', '>Amount', ''], (b.payments || []).map(p => `<tr><td>${esc(p.no)}</td><td>${fdt(p.at)}</td><td>${esc(p.method)}</td><td>${esc(p.ref)}</td><td class="num">${money(p.amount)}</td><td class="acts">${btn('', 'receipt', { id: b.id + '|' + p.id, icon: 'print', cls: 'ghost', title: 'Receipt ' + p.no })}</td></tr>`), { empty: 'No money received yet.' })}</div>
+    ${(b.history || []).length ? `<div class="card"><h3>Changes</h3>${table(['Date', 'Action', 'Details', 'By'], b.history.map(h => `<tr><td>${fdt(h.at)}</td><td>${h.action}</td><td>${esc(h.note)}</td><td>${esc(h.by)}</td></tr>`))}</div>` : ''}`;
+};
+ACTIONS.receipt = el => openReceipt(...el.dataset.id.split('|'));
+ACTIONS['edit-bill'] = async el => {
+  need('editBill');
+  const b = store.data.bills.get(el.dataset.id);
+  loadDraft();
+  if (!draft.editing && draft.lines.length && !(await ask('Replace the bill on screen?', 'There is an unsaved new bill. Editing this one will discard it.', 'Discard and edit', { danger: true }))) return;
+  const pct = d => d.value ? String(d.value / 100) : '';
+  draft = { ...blankDraft(), owner: ui.user.id, id: b.id, editing: b.id, customerId: b.customerId, cust: { name: '', phone: '', address: '', gstin: '', ...b.cust }, discount: { ...b.discount }, notes: b.notes || '', inclusive: b.inclusive, roundOff: b.roundOff, interstate: b.interstate, method: b.method,
+    charges: (b.charges || []).map(c => ({ ...c, text: fromPaise(c.amount) })),
+    lines: b.lines.map(l => ({ ...l, disc: { ...l.disc }, qtyText: fromMilli(l.qty), rateText: fromPaise(l.rate), discText: pct(l.disc) })) };
+  keepDraft(); go('new');
+};
+const methodSelect = (v, name = 'method', label = 'Method') => field(label, name, v, { options: METHODS.filter(m => m !== 'Credit') });
+
+ACTIONS['cancel-bill'] = el => {
+  need('cancel');
+  const b = store.data.bills.get(el.dataset.id), x = billSummary(b);
+  modal({
+    title: `Cancel ${b.no}?`, ok: 'Cancel this bill', okCls: 'danger',
+    body: `<p>The items go back into stock and the bill stays on record as cancelled. This cannot be undone.</p>${field('Reason', 'reason')}${x.paid > 0 ? `<p>Refund <b>${money(x.paid)}</b> to the customer.</p>${methodSelect(b.method === 'Credit' ? 'Cash' : b.method, 'method', 'Refund by')}` : ''}`,
+    onSubmit: async f => {
+      need('cancel');
+      const reason = f.reason.value.trim(); if (!reason) throw new Error('Enter a reason for the record.');
+      const method = f.method?.value || 'Cash';
+      await store.mutate('bills', b.id, r => {
+        if (r.status === 'cancelled') throw new Error('This bill is already cancelled.');
+        const paid = billSummary(r).paid, now = Date.now();
+        if (paid > 0) r.payments.push({ id: uid(), no: `${r.no}-P${r.payments.length + 1}`, at: now, by: ui.user.name, method, amount: -paid, ref: 'Bill cancelled' });
+        r.status = 'cancelled';
+        r.history.push({ at: now, by: ui.user.name, action: 'Cancelled', note: reason + (paid > 0 ? `. Refunded ${money(paid)} by ${method}` : '') });
+      });
+      toast(`${b.no} cancelled. Stock restored.`); render();
+    },
+  });
+};
+ACTIONS['return-bill'] = el => {
+  need('cancel');
+  const b = store.data.bills.get(el.dataset.id);
+  modal({
+    title: `Return items from ${b.no}`, ok: 'Record return',
+    body: `${table(['Item', '>Can return', 'Return qty'], b.lines.map((l, i) => `<tr><td>${esc(l.name)}</td><td class="num">${fromMilli(l.qty - returnedQty(b, i))}</td><td><input class="n" inputmode="decimal" name="q${i}" placeholder="0" aria-label="Quantity of ${esc(l.name)} to return"></td></tr>`))}${field('Reason', 'reason')}${methodSelect(b.method === 'Credit' ? 'Cash' : b.method, 'method', 'Refund by (if money is due back)')}<p class="muted small">Any unpaid balance is reduced first. Only money already received is paid back. Extra charges are not refunded.</p>`,
+    onSubmit: async f => {
+      need('cancel');
+      const reason = f.reason.value.trim();
+      const picks = b.lines.map((l, i) => ({ i, qty: toMilli(f['q' + i].value) })).filter(p => p.qty !== 0);
+      if (!picks.length) throw new Error('Enter how many of at least one item are coming back.');
+      if (!reason) throw new Error('Enter a reason for the record.');
+      const method = f.method.value;
+      let refunded = 0, value = 0;
+      await store.mutate('bills', b.id, r => {
+        if (r.status === 'cancelled') throw new Error('This bill is cancelled.');
+        for (const p of picks) if (!(p.qty > 0) || p.qty > r.lines[p.i].qty - returnedQty(r, p.i)) throw new Error(`Return quantity for ${r.lines[p.i].name} is not valid.`);
+        const v = returnValue(r, picks), now = Date.now();
+        r.returns = [...(r.returns || []), { id: uid(), at: now, by: ui.user.name, lines: picks, amount: v.amount, reason }];
+        const x = billSummary(r); value = v.amount; refunded = Math.max(0, x.paid - x.net);
+        if (refunded) r.payments.push({ id: uid(), no: `${r.no}-P${r.payments.length + 1}`, at: now, by: ui.user.name, method, amount: -refunded, ref: 'Items returned' });
+        r.history.push({ at: now, by: ui.user.name, action: 'Returned', note: `${picks.map(p => fromMilli(p.qty) + ' × ' + r.lines[p.i].name).join(', ')} worth ${money(v.amount)}. ${reason}. Paid back ${money(refunded)}` });
+      });
+      render();
+      modal({ title: 'Return recorded', body: `<p>Return value: <b>${money(value)}</b></p><p>Pay back to customer: <b>${money(refunded)}</b></p>` });
+    },
+  });
+};
+
+ACTIONS['pay-bill'] = el => {
+  need('payments');
+  const b = store.data.bills.get(el.dataset.id), x = billSummary(b);
+  modal({
+    title: `Payment for ${b.no}`, ok: 'Save payment',
+    body: `<p>${custCell(b)} owes <b>${money(x.balance)}</b>.</p>${field('Amount received', 'amount', fromPaise(x.balance), { attrs: 'inputmode="decimal"' })}${methodSelect('Cash')}${field('Reference (optional)', 'ref', '', { max: 60 })}`,
+    onSubmit: async f => {
+      need('payments');
+      const amount = toPaise(f.amount.value), method = f.method.value, ref = f.ref.value.trim(), pid = uid();
+      if (!(amount > 0)) throw new Error('Enter an amount above 0.');
+      await store.mutate('bills', b.id, r => {
+        const due = billSummary(r).balance;
+        if (amount > due) throw new Error(`Only ${money(due)} is due on this bill.`);
+        r.payments.push({ id: pid, no: `${r.no}-P${r.payments.length + 1}`, at: Date.now(), by: ui.user.name, method, amount, ref });
+      });
+      toast('Payment saved'); render(); openReceipt(b.id, pid);
+    },
+  });
+};
+
+/* ---- payments ---- */
+const allPayments = () => bills().flatMap(b => (b.payments || []).map(p => ({ b, p }))).sort((a, b) => b.p.at - a.p.at);
+VIEWS.payments = el => {
+  const f = ui.filters, open = bills().map(b => ({ b, x: billSummary(b) })).filter(o => o.x.balance > 0);
+  const pays = allPayments(), [from, to] = rangeOf(f.prange || 'all', Date.now()), inRange = pays.filter(o => o.p.at >= from && o.p.at < to && (!f.pmethod || o.p.method === f.pmethod));
+  const byCust = new Map();
+  open.forEach(({ b, x }) => { const k = b.customerId || b.cust.name; const c = byCust.get(k) || { id: b.customerId, name: b.cust.name || 'Walk-in', phone: b.cust.phone, due: 0, n: 0 }; c.due += x.balance; c.n++; byCust.set(k, c); });
+  const methods = ['Cash', 'UPI', 'Card', 'Bank Transfer'].map(m => [m, inRange.filter(o => o.p.method === m).reduce((a, o) => a + o.p.amount, 0)]);
+  el.innerHTML = `<div class="page-head"><h1>Payments</h1><div class="row">${can('export') ? btn('CSV', 'pay-csv', { icon: 'down' }) : ''}</div></div>
+    <div class="card filters"><select data-change="pfilter" data-k="prange" aria-label="Period">${RANGES.filter(r => r[0] !== 'custom').map(([v, t]) => `<option value="${v}" ${f.prange === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <select data-change="pfilter" data-k="pmethod" aria-label="Method"><option value="">All methods</option>${METHODS.slice(0, 4).map(m => `<option ${f.pmethod === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+    <div class="stats"><div class="stat"><span>Collected (net of refunds)</span><strong>${money(inRange.reduce((a, o) => a + o.p.amount, 0))}</strong></div>${methods.map(([m, v]) => `<div class="stat"><span>${m}</span><strong>${money(v)}</strong></div>`).join('')}<div class="stat"><span>Outstanding (credit)</span><strong>${money(open.reduce((a, o) => a + o.x.balance, 0))}</strong></div></div>
+    <div class="card"><h3>Pending customer balances</h3>${table(['Customer', 'Phone', '>Open bills', '>Due'], [...byCust.values()].sort((a, b) => b.due - a.due).map(c => `<tr><td>${c.id && store.data.customers.has(c.id) ? rowLink('customer', c.id, c.name) : esc(c.name)}</td><td>${esc(c.phone)}</td><td class="num">${c.n}</td><td class="num">${money(c.due)}</td></tr>`), { empty: 'Nothing is pending.' })}</div>
+    <div class="card"><h3>Unpaid invoices</h3>${table(['Invoice', 'Customer', 'Date', '>Total', '>Due', ''], open.map(({ b, x }) => `<tr><td>${can('history') ? rowLink('bill', b.id, b.no) : esc(b.no)}</td><td>${custCell(b)}</td><td>${fdate(b.at)}</td><td class="num">${money(x.total)}</td><td class="num">${money(x.balance)}</td><td class="acts">${btn('Record payment', 'pay-bill', { id: b.id })}</td></tr>`), { empty: 'Every bill is paid.' })}</div>
+    <div class="card"><h3>Payment history</h3>${table(['Receipt', 'Date and time', 'Invoice', 'Customer', 'Method', '>Amount', ''], inRange.slice(0, 200).map(({ b, p }) => `<tr><td>${esc(p.no)}</td><td>${fdt(p.at)}</td><td>${esc(b.no)}</td><td>${custCell(b)}</td><td>${esc(p.method)}</td><td class="num">${money(p.amount)}</td><td class="acts">${btn('', 'receipt', { id: b.id + '|' + p.id, icon: 'print', cls: 'ghost', title: 'Receipt ' + p.no })}</td></tr>`), { empty: 'No payments in this period.' })}${inRange.length > 200 ? '<p class="muted small">Showing the latest 200. Export CSV for all of them.</p>' : ''}</div>`;
+};
+CHANGES.pfilter = el => { ui.filters[el.dataset.k] = el.value; render(); };
+ACTIONS['pay-csv'] = () => { need('export'); return saveCSV('payments-' + dayKey(Date.now()), [['Receipt', 'Date', 'Time', 'Invoice', 'Customer', 'Method', 'Amount', 'Reference', 'By'], ...allPayments().map(({ b, p }) => [p.no, dayKey(p.at), ftime(p.at), b.no, b.cust?.name || '', p.method, p.amount / 100, p.ref, p.by])]); };
+/* manage.js: products, customers, reports, settings, users, backup */
+
+/* ---- products ---- */
+const PRODUCT_COLS = ['name', 'sku', 'barcode', 'category', 'purchase_price', 'selling_price', 'stock', 'gst', 'description'];
+function filteredProducts() {
+  const q = (ui.filters.pq || '').trim().toLowerCase(), cat = ui.filters.pcat || '', low = ui.filters.plow;
+  const sold = soldMap(store.data.bills.values()), d = S().lowStock * 1000;
+  return products().map(p => ({ p, stock: stockOf(p, sold), isLow: stockOf(p, sold) <= (p.low ?? d) }))
+    .filter(x => (!q || [x.p.name, x.p.sku, x.p.barcode, x.p.category].some(v => String(v || '').toLowerCase().includes(q))) && (!cat || x.p.category === cat) && (!low || x.isLow));
+}
+VIEWS.products = el => {
+  const cats = [...new Set(products().map(p => p.category).filter(Boolean))].sort(), f = ui.filters, edit = can('products');
+  el.innerHTML = `<div class="page-head"><h1>Products</h1><div class="row">${edit ? btn('Add Product', 'product-new', { icon: 'plus', cls: 'primary' }) + btn('Import', 'import', { icon: 'box' }) : ''}${can('export') ? btn('CSV', 'products-csv', { icon: 'down' }) + btn('Excel', 'products-xlsx', { icon: 'down' }) : ''}</div></div>
+    <div class="card filters"><input type="search" id="pq" placeholder="Name, product code, barcode or category" value="${esc(f.pq || '')}" data-change="prodfilter" data-k="pq" aria-label="Search products">
+      <select data-change="prodfilter" data-k="pcat" aria-label="Category"><option value="">All categories</option>${cats.map(c => `<option ${f.pcat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      ${check('Low stock only', 'plow', f.plow).replace('<input', '<input data-change="prodfilter" data-k="plow"')}</div>
+    <div class="card" id="prodrows"></div>`;
+  drawProducts();
+};
+function drawProducts() {
+  if (!products().length) { $('#prodrows').innerHTML = empty('No products yet', 'Add them one at a time, or import a CSV or Excel list.', can('products') ? `<div class="row center-row">${btn('Add Product', 'product-new', { cls: 'primary', icon: 'plus' })}${btn('Import list', 'import')}</div>` : ''); return; }
+  const list = filteredProducts(), shown = list.slice(0, 300), edit = can('products');
+  $('#prodrows').innerHTML = table(['Product', 'Code / barcode', 'Category', ...(isOwner() ? ['>Cost'] : []), '>Price', '>GST', '>Stock', ''], shown.map(({ p, stock, isLow }) => `<tr>
+    <td><span class="prod">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<i></i>'}<span><b>${esc(p.name)}</b><small>${esc(p.description || '')}</small></span></span></td>
+    <td>${esc(p.sku)}<small>${esc(p.barcode || '')}</small></td><td>${esc(p.category)}</td>${isOwner() ? `<td class="num">${money(p.cost)}</td>` : ''}<td class="num">${money(p.price)}</td><td class="num">${p.gst}%</td>
+    <td class="num"><span class="pill ${stock <= 0 ? 'unpaid' : isLow ? 'partial' : 'paid'}">${fromMilli(stock)}</span></td>
+    <td class="acts">${edit ? btn('', 'product-edit', { id: p.id, icon: 'edit', cls: 'ghost', title: 'Edit ' + p.name }) + btn('', 'product-del', { id: p.id, icon: 'trash', cls: 'ghost', title: 'Delete ' + p.name }) : ''}</td></tr>`), { empty: 'No products match.' })
+    + `<span class="muted">${list.length} products${list.length > shown.length ? ', first 300 shown. Search to narrow.' : ''}</span>`;
+}
+CHANGES.prodfilter = el => { ui.filters[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; drawProducts(); };
+
+function nextSku(map) { let n = map.size + 1; const used = new Set([...map.values()].map(p => String(p.sku).toLowerCase())); while (used.has('p' + String(n).padStart(4, '0'))) n++; return 'P' + String(n).padStart(4, '0'); }
+function checkUnique(map, p) {
+  for (const o of map.values()) {
+    if (o.id === p.id || o.deleted) continue;
+    if (p.sku && String(o.sku).toLowerCase() === p.sku.toLowerCase()) throw new Error(`Product code ${p.sku} is already used by ${o.name}.`);
+    if (p.barcode && o.barcode === p.barcode) throw new Error(`Barcode ${p.barcode} is already used by ${o.name}.`);
+  }
+}
+/* shared by the form and the importer */
+function parseProduct(v) {
+  const name = String(v.name || '').trim(); if (!name) throw new Error('Product name is required.');
+  const num = (x, label, fn) => { const n = fn(x); if (!(n >= 0 && n < 1e12)) throw new Error(`${label} must be a number of 0 or more.`); return n; };
+  if (String(v.price ?? '').trim() === '') throw new Error('Selling price is required.');
+  const gst = Number(String(v.gst ?? '').replace('%', '').trim() || 0);
+  if (!GST_RATES.includes(gst)) throw new Error('GST must be 0, 5, 12, 18 or 28.');
+  const stock = toMilli(v.stock); if (Number.isNaN(stock)) throw new Error('Stock must be a number.');
+  return { name, sku: String(v.sku || '').trim(), barcode: String(v.barcode || '').trim(), category: String(v.category || '').trim(), cost: num(v.cost, 'Purchase price', toPaise), price: num(v.price, 'Selling price', toPaise), gst, description: String(v.description || '').trim().slice(0, 300), stock };
+}
+function productForm(p) {
+  need('products');
+  const s = S(), stock = p ? stockOf(p) : 0, owner = isOwner();
+  let image = p?.image || '';
+  modal({
+    title: p ? 'Edit product' : 'Add product', ok: 'Save product', wide: true,
+    body: `<div class="grid2">${field('Product name', 'name', p?.name, { cls: 'span2' })}${field('Product code / SKU (blank = automatic)', 'sku', p?.sku, { max: 40 })}${field('Barcode (scan or type)', 'barcode', p?.barcode, { max: 40 })}
+      ${field('Category', 'category', p?.category, { max: 40 })}${field('GST %', 'gst', p?.gst ?? s.defaultGst, { options: GST_RATES })}
+      ${owner ? field('Purchase price', 'cost', p ? fromPaise(p.cost) : '', { attrs: 'inputmode="decimal"' }) : ''}${field('Selling price', 'price', p ? fromPaise(p.price) : '', { attrs: 'inputmode="decimal"' })}
+      ${field('Available stock', 'stock', p ? fromMilli(stock) : '', { attrs: 'inputmode="decimal"' })}${field('Low-stock warning at', 'low', p?.low != null ? fromMilli(p.low) : '', { attrs: `inputmode="decimal" placeholder="${s.lowStock}"` })}
+      ${field('Description', 'description', p?.description, { cls: 'span2', area: true, max: 300 })}
+      <label class="field span2"><span>Image (optional)</span><input type="file" accept="image/*" name="image">${p?.image ? check('Remove current image', 'noimage', false) : ''}</label></div>`,
+    onSubmit: async f => {
+      need('products');
+      const v = parseProduct({ name: f.name.value, sku: f.sku.value, barcode: f.barcode.value, category: f.category.value, cost: f.cost ? f.cost.value : fromPaise(p?.cost || 0), price: f.price.value, gst: f.gst.value, stock: f.stock.value, description: f.description.value });
+      const low = f.low.value.trim() === '' ? null : toMilli(f.low.value);
+      if (low != null && !(low >= 0)) throw new Error('Low-stock level must be 0 or more.');
+      if (f.noimage?.checked) image = '';
+      if (f.image.files[0]) image = await readImage(f.image.files[0], 128);
+      const id = p?.id || 'pr' + uid();
+      let saved;
+      await store.transact('products', map => {
+        const { stock: newStock, ...rest } = v;
+        const old = map.get(id);
+        saved = { ...old, id, ...rest, image, low };
+        saved.sku = saved.sku || nextSku(map);
+        // stored stock is the starting figure; sales are subtracted from it, so only move it by the change typed
+        saved.stockBase = old ? old.stockBase + (newStock - (p ? stock : 0)) : newStock;
+        checkUnique(map, saved);
+        return [saved];
+      });
+      toast('Product saved');
+      if (ui.route === 'new') { addProduct(saved); drawLines(); drawTotals(); } else render();
+    },
+  });
+}
+ACTIONS['product-new'] = () => productForm();
+ACTIONS['product-edit'] = el => productForm(store.data.products.get(el.dataset.id));
+ACTIONS['product-del'] = async el => {
+  need('products');
+  const p = store.data.products.get(el.dataset.id);
+  if (!(await ask(`Delete ${p.name}?`, 'It will no longer appear for billing. Old invoices keep their details.', 'Delete product', { danger: true }))) return;
+  await store.mutate('products', p.id, r => { r.deleted = true; });
+  toast('Product deleted'); closeModal(); render();
+};
+
+const productRows = () => { const sold = soldMap(store.data.bills.values()), own = isOwner(); return [PRODUCT_COLS, ...products().map(p => [p.name, p.sku, p.barcode, p.category, own ? p.cost / 100 : '', p.price / 100, stockOf(p, sold) / 1000, p.gst, p.description])]; };
+ACTIONS['products-csv'] = () => { need('export'); return saveCSV('products-' + dayKey(Date.now()), productRows()); };
+ACTIONS['products-xlsx'] = () => { need('export'); return saveXLSX('products-' + dayKey(Date.now()), { Products: productRows() }); };
+
+let importRows = [];
+ACTIONS.import = () => {
+  need('products'); importRows = [];
+  modal({
+    title: 'Import products', ok: 'Import', wide: true,
+    body: `<p>Choose a CSV or Excel file with a header row: <code>${PRODUCT_COLS.join(', ')}</code>. Only name and selling_price are required. A row whose sku matches an existing product updates it.</p>
+      <div class="row">${btn('Download template', 'template', { icon: 'down' })}</div><label class="field"><span>File</span><input type="file" accept=".csv,.xlsx,.xls" data-change="import-file"></label><div id="import-preview"></div>`,
+    onSubmit: async () => {
+      need('products');
+      if (!importRows.length) throw new Error('Choose a file with at least one valid row.');
+      let added = 0, updated = 0;
+      const sold = soldMap(store.data.bills.values());
+      await store.transact('products', map => {
+        const out = [];
+        for (const row of importRows) {
+          const { v, has } = row;
+          const old = v.sku && [...map.values()].find(p => !p.deleted && String(p.sku).toLowerCase() === v.sku.toLowerCase());
+          const { stock, ...rest } = v;
+          let rec;
+          if (old) {
+            rec = { ...old };
+            Object.keys(rest).forEach(k => { if (has[k]) rec[k] = rest[k]; });
+            if (has.stock) rec.stockBase = stock + (sold.get(old.id) || 0);
+            updated++;
+          } else { rec = { id: 'pr' + uid(), ...rest, sku: rest.sku || nextSku(map), stockBase: stock, image: '', low: null }; added++; }
+          checkUnique(map, rec); map.set(rec.id, rec); out.push(rec);
+        }
+        return out;
+      });
+      toast(`${added} added, ${updated} updated`); render();
+    },
+  });
+};
+ACTIONS.template = () => saveCSV('product-import-template', [PRODUCT_COLS]);
+CHANGES['import-file'] = async el => {
+  const file = el.files[0], out = $('#import-preview'); importRows = [];
+  if (!file) return;
+  try {
+    if (!window.XLSX) throw new Error('The import library did not load. Reopen the app while online.');
+    if (file.size > 5e6) throw new Error('That file is over 5 MB. Split it into smaller files.');
+    // CSV is read as text so barcodes keep leading zeros and names keep non-English letters
+    const wb = /\.csv$/i.test(file.name) ? XLSX.read((await file.text()).replace(/^﻿/, ''), { type: 'string', raw: true }) : XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+    const alias = { product_name: 'name', code: 'sku', product_code: 'sku', price: 'selling_price', cost: 'purchase_price', quantity: 'stock', gst_percentage: 'gst' };
+    const errors = [];
+    rows.slice(0, 3000).forEach((r, i) => {
+      const m = {};
+      Object.entries(r).forEach(([k, v]) => { const key = k.trim().toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, ''); m[alias[key] || key] = v; });
+      try {
+        const v = parseProduct({ ...m, cost: m.purchase_price, price: m.selling_price });
+        if (!isOwner()) v.cost = 0;
+        const filled = k => String(m[k] ?? '').trim() !== '';
+        importRows.push({ v, has: { name: true, sku: true, price: true, barcode: filled('barcode'), category: filled('category'), cost: isOwner() && filled('purchase_price'), gst: filled('gst'), description: filled('description'), stock: filled('stock') } });
+      } catch (e) { errors.push(`Row ${i + 2}: ${e.message}`); }
+    });
+    out.innerHTML = `<p><b>${importRows.length}</b> rows ready${errors.length ? `, <b class="bad">${errors.length}</b> will be skipped` : ''}.</p>${errors.slice(0, 8).map(e => `<p class="bad small">${esc(e)}</p>`).join('')}`
+      + table(['Name', 'Code', '>Price', '>Stock'], importRows.slice(0, 5).map(({ v }) => `<tr><td>${esc(v.name)}</td><td>${esc(v.sku)}</td><td class="num">${money(v.price)}</td><td class="num">${fromMilli(v.stock)}</td></tr>`));
+  } catch (e) { out.innerHTML = `<p class="bad">${esc(e.message || 'That file could not be read.')}</p>`; }
+};
+
+/* ---- customers ---- */
+function customerStats() {
+  const m = new Map();
+  for (const b of store.data.bills.values()) {
+    if (!b.customerId || b.status === 'cancelled') continue;
+    const x = billSummary(b), c = m.get(b.customerId) || { bills: 0, spent: 0, due: 0 };
+    c.bills++; c.spent += x.net; c.due += x.balance; m.set(b.customerId, c);
+  }
+  return m;
+}
+VIEWS.customers = el => {
+  el.innerHTML = `<div class="page-head"><h1>Customers</h1><div class="row">${btn('Add Customer', 'customer-new', { icon: 'plus', cls: 'primary' })}${can('export') ? btn('CSV', 'customers-csv', { icon: 'down' }) : ''}</div></div>
+    <div class="card filters"><input type="search" id="cq" placeholder="Search by name or phone number" value="${esc(ui.filters.cq || '')}" data-change="custfilter" aria-label="Search customers"></div><div class="card" id="custrows"></div>`;
+  drawCustomers();
+};
+function drawCustomers() {
+  const q = (ui.filters.cq || '').trim().toLowerCase(), st = customerStats();
+  if (!store.data.customers.size) { $('#custrows').innerHTML = empty('No customers yet', 'Add one here, or type a name while billing.', btn('Add Customer', 'customer-new', { cls: 'primary', icon: 'plus' })); return; }
+  const list = customers().filter(c => !q || c.name.toLowerCase().includes(q) || String(c.phone).includes(q));
+  $('#custrows').innerHTML = table(['Name', 'Phone', 'Email', '>Bills', '>Total purchases', '>Outstanding', ''], list.slice(0, 300).map(c => { const x = st.get(c.id) || { bills: 0, spent: 0, due: 0 }; return `<tr><td>${rowLink('customer', c.id, c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td class="num">${x.bills}</td><td class="num">${money(x.spent)}</td><td class="num ${x.due ? 'bad' : ''}">${money(x.due)}</td><td class="acts">${can('customers') ? btn('', 'customer-edit', { id: c.id, icon: 'edit', cls: 'ghost', title: 'Edit ' + c.name }) + btn('', 'customer-del', { id: c.id, icon: 'trash', cls: 'ghost', title: 'Delete ' + c.name }) : ''}</td></tr>`; }), { empty: 'No customer matches.' });
+}
+CHANGES.custfilter = el => { ui.filters.cq = el.value; drawCustomers(); };
+function customerForm(c) {
+  if (c) need('customers');
+  modal({
+    title: c ? 'Edit customer' : 'Add customer', ok: 'Save customer',
+    body: field('Name', 'name', c?.name) + field('Phone number', 'phone', c?.phone, { max: 20 }) + field('Email', 'email', c?.email) + field('Address', 'address', c?.address, { area: true, max: 250 }) + field('GSTIN (optional)', 'gstin', c?.gstin, { max: 15 }),
+    onSubmit: async f => {
+      if (c) need('customers');
+      const rec = { id: c?.id || 'cu' + uid(), name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), address: f.address.value.trim(), gstin: f.gstin.value.trim().toUpperCase(), createdAt: c?.createdAt || Date.now() };
+      if (!rec.name) throw new Error('Enter the customer name.');
+      if (rec.phone && !/^\+?[\d\s-]{6,18}$/.test(rec.phone)) throw new Error('Enter a valid phone number.');
+      if (rec.email && !/^\S+@\S+\.\S+$/.test(rec.email)) throw new Error('Enter a valid email address.');
+      if (rec.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]{3}$/.test(rec.gstin)) throw new Error('GSTIN should be 15 characters, like 29ABCDE1234F1Z5.');
+      await store.transact('customers', map => {
+        const dup = rec.phone && [...map.values()].find(o => o.id !== rec.id && o.phone.replace(/\D/g, '') === rec.phone.replace(/\D/g, '') && o.name.toLowerCase() === rec.name.toLowerCase());
+        if (dup) throw new Error('A customer with this name and phone already exists.');
+        return [rec];
+      });
+      toast('Customer saved'); if (ui.route !== 'new') render();
+    },
+  });
+}
+ACTIONS['customer-new'] = () => customerForm();
+ACTIONS['customer-edit'] = el => customerForm(store.data.customers.get(el.dataset.id));
+ACTIONS['customer-del'] = async el => {
+  need('customers');
+  const c = store.data.customers.get(el.dataset.id);
+  if (customerStats().get(c.id)?.due) throw new Error(`${c.name} still has a balance due. Collect it before deleting.`);
+  if (!(await ask(`Delete ${c.name}?`, 'Their old invoices stay in Bill History with their name.', 'Delete customer', { danger: true }))) return;
+  await store.remove('customers', c.id); toast('Customer deleted'); closeModal(); go('customers');
+};
+ACTIONS['customers-csv'] = () => { need('export'); const st = customerStats(); return saveCSV('customers-' + dayKey(Date.now()), [['Name', 'Phone', 'Email', 'Address', 'GSTIN', 'Bills', 'Total purchases', 'Outstanding'], ...customers().map(c => { const x = st.get(c.id) || {}; return [c.name, c.phone, c.email, c.address, c.gstin, x.bills || 0, (x.spent || 0) / 100, (x.due || 0) / 100]; })]); };
+
+VIEWS.customer = el => {
+  const c = store.data.customers.get(ui.param);
+  if (!c) { el.innerHTML = empty('Customer not found', 'They may have been deleted.', btn('Back to customers', 'go', { id: 'customers' })); return; }
+  const mine = bills().filter(b => b.customerId === c.id), st = customerStats().get(c.id) || { bills: 0, spent: 0, due: 0 };
+  const pays = mine.flatMap(b => b.payments.map(p => ({ b, p }))).sort((a, b) => b.p.at - a.p.at);
+  el.innerHTML = `<div class="page-head"><div><h1>${esc(c.name)}</h1><span class="muted">${esc([c.phone, c.email, c.address, c.gstin].filter(Boolean).join(' · '))}</span></div><div class="row">${can('customers') ? btn('Edit', 'customer-edit', { id: c.id, icon: 'edit' }) + btn('Delete', 'customer-del', { id: c.id, icon: 'trash' }) : ''}</div></div>
+    <div class="stats"><div class="stat"><span>Bills</span><strong>${st.bills}</strong></div><div class="stat"><span>Total purchases</span><strong>${money(st.spent)}</strong></div><div class="stat"><span>Outstanding balance</span><strong>${money(st.due)}</strong></div></div>
+    <div class="card"><h3>Purchase history</h3>${table(['Invoice', 'Date', '>Total', '>Balance', 'Status', ''], mine.map(b => { const x = billSummary(b); return `<tr><td>${can('history') ? rowLink('bill', b.id, b.no) : esc(b.no)}</td><td>${fdt(b.at)}</td><td class="num">${money(x.total)}</td><td class="num">${money(x.balance)}</td><td>${pill(x.status)}</td><td class="acts">${x.balance && can('payments') ? btn('Record payment', 'pay-bill', { id: b.id }) : ''}${btn('', 'open-invoice', { id: b.id, icon: 'print', cls: 'ghost', title: 'Print ' + b.no })}</td></tr>`; }), { empty: 'No purchases yet.' })}</div>
+    <div class="card"><h3>Credit and payment record</h3>${table(['Date', 'Invoice', 'Method', '>Amount', ''], pays.map(({ b, p }) => `<tr><td>${fdt(p.at)}</td><td>${esc(b.no)}</td><td>${esc(p.method)}</td><td class="num">${money(p.amount)}</td><td class="acts">${btn('', 'receipt', { id: b.id + '|' + p.id, icon: 'print', cls: 'ghost', title: 'Receipt ' + p.no })}</td></tr>`), { empty: 'No payments recorded.' })}</div>`;
+};
+
+/* ---- reports ---- */
+const PERIODS = [['today', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly'], ['custom', 'Custom range']];
+function reportNow() {
+  const f = ui.filters, period = f.rperiod || 'month';
+  // the date box picks which day, week, month or year the report covers
+  const anchor = f.rdate ? parseDay(f.rdate) : Date.now();
+  let range;
+  if (period === 'custom') range = rangeOf('custom', Date.now(), f.rfrom, f.rto);
+  else {
+    const from = period === 'today' ? startOfDay(anchor) : period === 'week' ? startOfWeek(anchor) : period === 'month' ? startOfMonth(anchor) : startOfYear(anchor);
+    const to = new Date(from);
+    if (period === 'today') to.setDate(to.getDate() + 1); else if (period === 'week') to.setDate(to.getDate() + 7); else if (period === 'month') to.setMonth(to.getMonth() + 1); else to.setFullYear(to.getFullYear() + 1);
+    range = [from, to.getTime()];
+  }
+  const all = bills();
+  const first = range[0] || (all.length ? startOfDay(all[all.length - 1].at) : Date.now());
+  const last = range[1] < 8e15 ? range[1] - 1 : Date.now();
+  const title = period === 'today' ? fdate(first) : `${fdate(first)} to ${fdate(last)}`;
+  return { period, range, first, last, title, r: buildReport(all, [...store.data.products.values()], range), list: all.filter(b => b.at >= range[0] && b.at < range[1]) };
+}
+function reportTables({ r }) {
+  const n = v => v / 100;
+  return {
+    Summary: [['Measure', 'Value'], ['Revenue (after returns)', n(r.revenue)], ['Bills', r.bills], ['Cancelled bills', r.cancelled], ['Average bill value', n(r.average)], ['Discounts given', n(r.discounts)], ['GST collected', n(r.gst)], ['Returns', n(r.returns)], ['Money collected', n(r.collected)], ['Outstanding on these bills', n(r.outstanding)], ['Estimated gross profit', n(r.profit)]],
+    Payments: [['Method', 'Amount'], ...METHODS.map(m => [m === 'Credit' ? 'Credit (still due)' : m, n(r.methods[m])])],
+    'Daily sales': [['Date', 'Bills', 'Sales'], ...[...r.days].sort().map(([d, v]) => [d, v.bills, n(v.sales)])],
+    'Best selling': [['Product', 'Qty sold', 'Sales'], ...r.best.map(p => [p.name, p.qty / 1000, n(p.sales)])],
+    'Low selling': [['Product', 'Qty sold', 'Sales'], ...r.low.map(p => [p.name, p.qty / 1000, n(p.sales)])],
+    Customers: [['Customer', 'Bills', 'Purchases', 'Due'], ...r.topCustomers.map(c => [c.name, c.bills, n(c.spent), n(c.due)])],
+  };
+}
+function reportSeries({ first, last, r }) {
+  const out = [], span = (startOfDay(last) - startOfDay(first)) / 864e5;
+  if (span <= 45) for (let t = startOfDay(first); t <= last; t = addDays(t, 1)) { const v = r.days.get(dayKey(t)); out.push({ label: String(new Date(t).getDate()), full: fdate(t), value: v?.sales || 0 }); }
+  else {
+    const d = new Date(startOfMonth(first));
+    while (d.getTime() <= last) {
+      const key = dayKey(d.getTime()).slice(0, 7), value = [...r.days].filter(([k]) => k.startsWith(key)).reduce((a, [, v]) => a + v.sales, 0);
+      out.push({ label: d.toLocaleDateString('en-IN', { month: 'short' }), full: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), value }); d.setMonth(d.getMonth() + 1);
+    }
+  }
+  return out;
+}
+VIEWS.reports = el => {
+  need('reports');
+  const f = ui.filters, rep = reportNow(), r = rep.r;
+  const stat = (k, v) => `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`;
+  const totalM = METHODS.reduce((a, m) => a + Math.max(0, r.methods[m]), 0) || 1;
+  const prodTable = list => table(['Product', '>Qty', '>Sales'], list.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${fromMilli(p.qty)}</td><td class="num">${money(p.sales)}</td></tr>`), { empty: 'No sales in this period.' });
+  el.innerHTML = `<div class="page-head"><div><h1>Reports</h1><span class="muted">${rep.title}</span></div><div class="row">${btn('PDF', 'report-pdf', { icon: 'down' })}${can('export') ? btn('CSV', 'report-csv', { icon: 'down' }) + btn('Excel', 'report-xlsx', { icon: 'down' }) : ''}</div></div>
+    <div class="card filters"><div class="seg">${PERIODS.map(([v, t]) => `<button type="button" class="${rep.period === v ? 'on' : ''}" data-act="period" data-id="${v}">${t}</button>`).join('')}</div>
+      ${rep.period === 'custom' ? `<span class="dates"><input type="date" value="${esc(f.rfrom || '')}" data-change="rfilter" data-k="rfrom" aria-label="From date"><input type="date" value="${esc(f.rto || '')}" data-change="rfilter" data-k="rto" aria-label="To date"></span>` : `<input type="date" value="${esc(f.rdate || dayKey(Date.now()))}" data-change="rfilter" data-k="rdate" aria-label="Report date">`}</div>
+    <div class="stats">${stat('Total revenue', money(r.revenue))}${stat('Total bills', r.bills)}${stat('Average bill', money(r.average))}${stat('Discounts', money(r.discounts))}${stat('GST collected', money(r.gst))}${stat('Gross profit (estimate)', money(r.profit))}</div>
+    <p class="muted small">Revenue and GST are counted on the bill date, after returns. Profit is sales before GST minus purchase price; extra charges are left out${r.noCostSales ? `, as are items with no purchase cost (${money(r.noCostSales)} of sales)` : ''}.</p>
+    <div class="dash"><div class="card"><h3>Sales</h3>${chart(reportSeries(rep), 'Sales in this period')}</div>
+      <div class="card"><h3>Payment methods</h3><ul class="bars">${METHODS.map(m => `<li><span>${m === 'Credit' ? 'Credit (due)' : m}</span><span class="track"><i style="width:${Math.max(0, r.methods[m]) / totalM * 100}%"></i></span><b>${money(r.methods[m])}</b></li>`).join('')}</ul></div></div>
+    <div class="two"><div class="card"><h3>Best-selling products</h3>${prodTable(r.best)}</div><div class="card"><h3>Low-selling products</h3>${prodTable(r.low)}</div></div>
+    <div class="card"><h3>Customer purchases</h3>${table(['Customer', '>Bills', '>Purchases', '>Due'], r.topCustomers.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.bills}</td><td class="num">${money(c.spent)}</td><td class="num">${money(c.due)}</td></tr>`), { empty: 'No sales in this period.' })}</div>`;
+};
+ACTIONS.period = el => { ui.filters.rperiod = el.dataset.id; render(); };
+CHANGES.rfilter = el => { ui.filters[el.dataset.k] = el.value; render(); };
+const reportName = rep => `report-${dayKey(rep.first)}-to-${dayKey(rep.last)}`;
+ACTIONS['report-csv'] = () => { need('export'); const rep = reportNow(); return saveCSV(reportName(rep), Object.entries(reportTables(rep)).flatMap(([n, rows]) => [[n], ...rows, []])); };
+ACTIONS['report-xlsx'] = () => { need('export'); const rep = reportNow(); return saveXLSX(reportName(rep), { ...reportTables(rep), Bills: billRows(rep.list), Items: itemRows(rep.list) }); };
+ACTIONS['report-pdf'] = async () => {
+  need('reports');
+  const rep = reportNow();
+  const html = `<article class="inv report" style="width:794px;--inv:${esc(S().accent)}"><header class="inv-head">${shopHead(S())}<div class="inv-meta"><h2>SALES REPORT</h2><p>${rep.title}</p></div></header>${Object.entries(reportTables(rep)).map(([name, rows]) => rows.length > 1 ? `<h3>${name}</h3><table class="inv-items"><thead><tr>${rows[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(r => `<tr>${r.map(v => `<td>${esc(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : v)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '').join('')}</article>`;
+  return saveFile(reportName(rep) + '.pdf', await htmlToPDF(html, 'A4'));
+};
+
+/* ---- settings ---- */
+const TABS = [['business', 'Business profile'], ['invoice', 'Invoice design'], ['billing', 'Billing and tax'], ['staff', 'Staff and permissions'], ['data', 'Backup and data'], ['account', 'My account']];
+VIEWS.shop = el => {
+  const s = S(), owner = isOwner(), tabs = owner ? TABS : TABS.slice(-1);
+  const tab = tabs.some(t => t[0] === ui.param) ? ui.param : tabs[0][0];
+  let body = '';
+  if (tab === 'business') body = `<form data-form="business" class="card" novalidate><div class="grid2">${field('Shop name', 'shopName', s.shopName)}${field('Owner name', 'ownerName', s.ownerName)}${field('Phone number', 'phone', s.phone, { max: 30 })}${field('Email', 'email', s.email)}
+      ${field('Address', 'address', s.address, { area: true, cls: 'span2', max: 300 })}${field('GSTIN', 'gstin', s.gstin, { max: 15 })}${field('Currency', 'currency', s.currency, { options: ['₹', '$', '€', '£', 'AED', 'Rs'] })}
+      <label class="field span2"><span>Shop logo</span><input type="file" name="logo" accept="image/*">${s.logo ? `<img class="logo-preview" src="${esc(s.logo)}" alt="Current logo">${check('Remove logo', 'nologo', false)}` : ''}</label></div>
+      <p class="form-error" hidden></p>${btn('Save business profile', '', { type: 'submit', cls: 'primary' })}</form>`;
+  if (tab === 'invoice') body = `<form data-form="invoice" class="card" novalidate><div class="grid2">${field('Layout', 'template', s.template, { options: [['classic', 'Classic'], ['modern', 'Modern colour band'], ['minimal', 'Minimal black and white']] })}${field('Invoice colour', 'accent', s.accent, { type: 'color' })}
+      ${field('Default paper size', 'paper', s.paper, { options: Object.keys(PAPERS) })}${field('Invoice number prefix', 'prefix', s.prefix, { max: 12 })}
+      ${field('Footer message', 'footer', s.footer, { cls: 'span2', max: 160 })}${field('Terms (optional)', 'terms', s.terms, { cls: 'span2', area: true, max: 400 })}</div>
+      ${check('Show "You saved" line when there is a discount', 'showSavings', s.showSavings)}<p class="form-error" hidden></p><div class="row">${btn('Save invoice design', '', { type: 'submit', cls: 'primary' })}${btn('Preview saved design', 'preview-invoice', { icon: 'eye' })}</div></form>`;
+  if (tab === 'billing') body = `<form data-form="billing" class="card" novalidate><div class="grid2">${field('Default GST for new items', 'defaultGst', s.defaultGst, { options: GST_RATES })}${field('Low-stock warning at', 'lowStock', s.lowStock, { attrs: 'inputmode="numeric"' })}</div>
+      <div class="checks col">${check('Selling prices already include GST', 'inclusive', s.inclusive)}${check('Round off bill totals to the nearest rupee', 'roundOff', s.roundOff)}${check('Allow selling when stock is not enough', 'allowNegative', s.allowNegative)}</div>
+      <p class="form-error" hidden></p>${btn('Save billing settings', '', { type: 'submit', cls: 'primary' })}</form>`;
+  if (tab === 'staff') body = `<div class="card"><div class="card-head"><h3>Accounts</h3>${btn('Add staff account', 'staff-new', { icon: 'plus', cls: 'primary' })}</div>${table(['Name', 'Username', 'Role', 'Status', ''], users().map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'owner' ? 'Owner' : 'Staff'}</td><td>${u.active === false ? pill('Cancelled').replace('Cancelled', 'Disabled') : pill('Paid').replace('>Paid', '>Active')}</td><td class="acts">${u.role === 'staff' ? btn('Reset password', 'staff-reset', { id: u.id }) + btn(u.active === false ? 'Enable' : 'Disable', 'staff-toggle', { id: u.id }) : ''}</td></tr>`))}</div>
+      <form data-form="perms" class="card"><h3>What staff can do</h3><p class="muted">Staff can always make new bills, view products and add customers. Settings, accounts, backups and purchase prices are for the owner only.</p><div class="checks col">${Object.entries(PERM_LABELS).map(([k, t]) => check(t, k, s.perms[k])).join('')}</div><p class="form-error" hidden></p>${btn('Save permissions', '', { type: 'submit', cls: 'primary' })}</form>`;
+  if (tab === 'data') body = `<div class="card"><h3>Full backup</h3><p>Everything is saved automatically as you work. A backup file is your own copy, for safety or for moving to another account. ${s.lastBackup ? 'Last backup: ' + fdt(s.lastBackup) + '.' : 'No backup downloaded yet.'}</p>${btn('Download backup (JSON)', 'backup', { icon: 'down', cls: 'primary' })}</div>
+      <div class="card"><h3>Restore from backup</h3><p>Restoring replaces all products, customers, bills, settings and accounts with the file's contents.</p><label class="field"><span>Backup file</span><input type="file" accept=".json,application/json" data-change="restore"></label></div>
+      <div class="card"><h3>Export data</h3><div class="row">${btn('Bills CSV', 'all-bills-csv', { icon: 'down' })}${btn('Products CSV', 'products-csv', { icon: 'down' })}${btn('Customers CSV', 'customers-csv', { icon: 'down' })}${btn('Payments CSV', 'pay-csv', { icon: 'down' })}</div></div>`;
+  if (tab === 'account') body = `<form data-form="password" class="card" novalidate><h3>Change my password</h3>${field('Current password', 'current', '', { type: 'password' })}${field('New password', 'password', '', { type: 'password' })}${field('Repeat new password', 'password2', '', { type: 'password' })}<p class="form-error" hidden></p><div class="row">${btn('Change password', '', { type: 'submit', cls: 'primary' })}${owner ? btn('New recovery code', 'new-code') : ''}</div></form>
+      <div class="card"><h3>Keyboard shortcuts</h3><p><kbd>F2</kbd> new bill · <kbd>Ctrl</kbd> + <kbd>S</kbd> save bill · <kbd>Ctrl</kbd> + <kbd>P</kbd> save and print · <kbd>Enter</kbd> add the scanned or highlighted product</p></div>`;
+  el.innerHTML = `<div class="page-head"><h1>Settings</h1></div><div class="tabs">${tabs.map(([v, t]) => `<a href="#shop-${v}" class="${v === tab ? 'on' : ''}">${t}</a>`).join('')}</div>${body}`;
+};
+
+async function saveSettings(patch) {
+  need('owner');
+  const fresh = (await store.freshApp()).settings || {};
+  await store.setApp('settings', { ...DEFAULT_SETTINGS, ...fresh, ...patch });
+}
+const val = (f, n) => f.elements[n].value.trim();
+Object.assign(FORMS, {
+  async business(f) {
+    const p = { shopName: val(f, 'shopName'), ownerName: val(f, 'ownerName'), phone: val(f, 'phone'), email: val(f, 'email'), address: val(f, 'address'), gstin: val(f, 'gstin').toUpperCase(), currency: val(f, 'currency') };
+    if (!p.shopName) throw new Error('Enter the shop name.');
+    if (p.email && !/^\S+@\S+\.\S+$/.test(p.email)) throw new Error('Enter a valid email address.');
+    if (p.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]{3}$/.test(p.gstin)) throw new Error('GSTIN should be 15 characters, like 29ABCDE1234F1Z5.');
+    if (f.elements.nologo?.checked) p.logo = '';
+    if (f.elements.logo.files[0]) p.logo = await readImage(f.elements.logo.files[0], 240);
+    await saveSettings(p); toast('Business profile saved'); render();
+  },
+  async invoice(f) {
+    const prefix = val(f, 'prefix');
+    if (!/^[A-Za-z0-9\-\/_]{1,12}$/.test(prefix)) throw new Error('Use letters, numbers, - / or _ in the prefix.');
+    await saveSettings({ template: val(f, 'template'), accent: val(f, 'accent'), paper: val(f, 'paper'), prefix, footer: val(f, 'footer'), terms: val(f, 'terms'), showSavings: f.elements.showSavings.checked });
+    toast('Invoice design saved'); render();
+  },
+  async billing(f) {
+    const low = Number(val(f, 'lowStock'));
+    if (!(low >= 0)) throw new Error('Low-stock level must be 0 or more.');
+    await saveSettings({ defaultGst: +val(f, 'defaultGst'), lowStock: low, inclusive: f.elements.inclusive.checked, roundOff: f.elements.roundOff.checked, allowNegative: f.elements.allowNegative.checked });
+    if (draft && !draft.lines.length) draft = null;
+    toast('Billing settings saved'); render();
+  },
+  async perms(f) {
+    await saveSettings({ perms: Object.fromEntries(Object.keys(PERM_LABELS).map(k => [k, f.elements[k].checked])) });
+    toast('Permissions saved');
+  },
+  async password(f) {
+    const pw = f.elements.password.value;
+    if (!(await checkSecret(f.elements.current.value, ui.user))) throw new Error('Current password is not correct.');
+    if (pw.length < 6) throw new Error('Use a password of at least 6 characters.');
+    if (pw !== f.elements.password2.value) throw new Error('The two new passwords do not match.');
+    await updateUser(ui.user.id, await hashSecret(pw));
+    f.reset(); toast('Password changed');
+  },
+});
+ACTIONS['preview-invoice'] = () => {
+  const last = bills()[0];
+  if (last) return openInvoice(last.id);
+  // layout preview before the first sale, clearly marked and never saved
+  const sample = { id: 'preview', no: S().prefix + 'PREVIEW', at: Date.now(), cust: { name: 'Layout preview' }, status: 'active', method: 'Cash', lines: [{ name: 'Example item (not saved)', qty: 1000, rate: 10000, gst: 18, disc: { type: 'pct', value: 0 } }], discount: {}, charges: [], payments: [], returns: [], inclusive: false, roundOff: true };
+  openDocument('Layout preview', 'preview', p => invoiceHTML(sample, p));
+};
+
+async function updateUser(id, patch) {
+  const list = copy((await store.freshApp()).users.list);
+  const u = list.find(x => x.id === id); Object.assign(u, patch);
+  await store.setApp('users', { list });
+}
+ACTIONS['staff-new'] = () => modal({
+  title: 'Add staff account', ok: 'Create account',
+  body: field('Name', 'name') + field('Username', 'username') + field('Password', 'password', '', { type: 'password' }),
+  onSubmit: async f => {
+    need('owner');
+    const name = f.name.value.trim(), username = f.username.value.trim().toLowerCase(), pw = f.password.value;
+    if (!name || !username) throw new Error('Enter a name and a username.');
+    if (pw.length < 6) throw new Error('Use a password of at least 6 characters.');
+    const list = copy((await store.freshApp()).users.list);
+    if (list.some(u => u.username === username)) throw new Error('That username is taken.');
+    list.push({ id: uid(), name, username, role: 'staff', active: true, ...(await hashSecret(pw)) });
+    await store.setApp('users', { list }); toast('Staff account created'); render();
+  },
+});
+ACTIONS['staff-reset'] = el => modal({
+  title: 'Reset staff password', ok: 'Set password', body: field('New password', 'password', '', { type: 'password' }),
+  onSubmit: async f => { need('owner'); if (f.password.value.length < 6) throw new Error('Use a password of at least 6 characters.'); await updateUser(el.dataset.id, await hashSecret(f.password.value)); toast('Password set'); },
+});
+ACTIONS['staff-toggle'] = async el => { need('owner'); const u = users().find(x => x.id === el.dataset.id); await updateUser(u.id, { active: u.active === false }); toast('Account updated'); render(); };
+ACTIONS['new-code'] = async () => {
+  need('owner');
+  if (!(await ask('Make a new recovery code?', 'The old code will stop working.', 'Make new code'))) return;
+  const code = recoveryCode();
+  await updateUser(ui.user.id, { recovery: await hashSecret(code) });
+  closeModal();
+  modal({ title: 'New recovery code', body: `<p>Write this down. It is shown once.</p><p class="code">${code}</p>` });
+};
+
+/* ---- backup and restore ---- */
+ACTIONS.backup = async () => {
+  need('owner');
+  const data = { app: 'TARGET bills', version: 1, at: Date.now(), settings: S(), users: users(), products: [...store.data.products.values()], customers: [...store.data.customers.values()], bills: [...store.data.bills.values()] };
+  if (await saveFile(`target-bills-backup-${dayKey(Date.now())}.json`, JSON.stringify(data))) { await saveSettings({ lastBackup: Date.now() }); if (ui.route !== 'new') render(); }
+};
+ACTIONS['all-bills-csv'] = () => { need('export'); return saveCSV('all-bills-' + dayKey(Date.now()), billRows(bills())); };
+
+function checkBackup(d) {
+  const bad = () => { throw new Error('This is not a valid TARGET bills backup file.'); };
+  if (!d || d.app !== 'TARGET bills' || d.version !== 1) bad();
+  for (const k of ['users', 'products', 'customers', 'bills']) if (!Array.isArray(d[k]) || d[k].some(r => !r || typeof r.id !== 'string')) bad();
+  if (!d.users.some(u => u.role === 'owner' && u.hash && u.salt) || !d.settings) bad();
+  const nos = new Set();
+  for (const b of d.bills) {
+    if (!b.no || !Array.isArray(b.lines) || !Array.isArray(b.payments) || !Number.isInteger(b.seq) || nos.has(b.no)) bad();
+    if (b.lines.some(l => !Number.isInteger(l.qty) || !Number.isInteger(l.rate) || !GST_RATES.includes(l.gst))) bad();
+    nos.add(b.no);
+  }
+  if (d.products.some(p => !Number.isInteger(p.price) || !Number.isInteger(p.stockBase))) bad();
+}
+CHANGES.restore = async el => {
+  const file = el.files[0]; el.value = '';
+  if (!file) return;
+  await busy(null, async () => {
+    need('owner');
+    let d; try { d = JSON.parse(await file.text()); } catch { throw new Error('That file is not readable JSON.'); }
+    checkBackup(d);
+    if (!(await ask('Replace all data?', `The backup from ${fdt(d.at)} has ${d.bills.length} bills, ${d.products.length} products and ${d.customers.length} customers. Your current ${store.data.bills.size} bills will be replaced. Download a backup of the current data first if you may need it. You will log in again with the accounts from the file.`, 'Restore', { danger: true, type: 'RESTORE' }))) return;
+    closeModal();
+    modal({ title: 'Restoring…', body: '<div class="spinner"></div><p class="center">Keep the app open until this finishes.</p>' });
+    // numbers already handed out are never issued again, even after restoring an older file
+    const floor = nextSeq([...store.data.bills.values(), ...d.bills], Math.max(S().seqFloor, d.settings.seqFloor || 0)) - 1;
+    try {
+      for (const t of TABLES) await store.replace(t, d[t]);
+      await store.setApp('settings', { ...DEFAULT_SETTINGS, ...d.settings, seqFloor: floor });
+      await store.setApp('users', { list: d.users });
+    } catch (e) { closeModal(); throw new Error('The restore stopped part way: ' + errorText(e) + ' Restore the same file again to finish.'); }
+    draft = null; try { sessionStorage.removeItem(draftKey()); } catch {}
+    toast('Backup restored'); logout();
+  });
+};
+
+readHash();
+boot();
+</script>
+<script src="bills-link.js"></script>

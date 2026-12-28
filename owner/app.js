@@ -47,7 +47,7 @@ async function start() {
 function shell() {
   $('#root').innerHTML = `<div class="shell"><nav class="side"><h2></h2>
     ${['dashboard', 'orders', 'products', 'reviews', 'banners', 'backup', 'settings'].map(v => `<button data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
-    <a class="end" href="${storeURL}" target="_blank" rel="noopener">View store ↗</a><button id="logout">Sign out</button></nav><main></main></div>`;
+    <a class="end" href="bills.html" target="_blank" rel="noopener">Billing ↗</a><a href="${storeURL}" target="_blank" rel="noopener">View store ↗</a><button id="logout">Sign out</button></nav><main></main></div>`;
   $$('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; render(); });
   $('#logout').onclick = async () => { await api('logout', 'POST', {}); login(); };
 }

@@ -43,3 +43,16 @@ After a reset, use Restore backup. Orders and the owner password are not include
 - Settings > Usual delivery time sets the estimate shown to shoppers.
 - Customers can review only products from their delivered orders. Hide or delete reviews in the Reviews tab.
 - All of this is included in backups.
+
+## Billing (TARGET bills)
+
+Open `/owner/bills.html` (locally `http://localhost:4000/bills.html`), or "Billing" in the owner panel.
+
+1. First time: create the billing account. To bring old billing data, use Settings → Backup → download in the old app, then restore it here.
+2. Sign in to the owner panel in the same browser. The button at the bottom right should say "Store orders: connected".
+3. Keep the billing page open. Each new order is saved in Bill History, downloaded as PDF and printed.
+
+For printing without the print box, edit the address in `start-billing-windows.bat` if needed, set your printer as the Windows default, and start billing with that file.
+It uses its own Chrome profile: sign in to the owner panel and create or restore the billing data inside that window.
+
+Bills are stored in that browser, not on the server. The store's full backup does not include them; use TARGET bills' own backup.
