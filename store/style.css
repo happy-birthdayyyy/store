@@ -154,3 +154,10 @@ footer{background:#16213a;color:#cfd6e6;padding-block:28px;margin-top:20px}
 .stars label{font-size:2.2rem;color:var(--line);cursor:pointer;padding:0 3px}
 .stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--amber)}
 .stars input:focus-visible+label{outline:3px solid var(--amber)}
+
+.sharebtn{justify-self:end;display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;color:var(--fg);cursor:pointer}
+dialog.share{margin:auto;border:0;border-radius:12px;padding:22px;width:min(360px,calc(100vw - 32px));box-shadow:0 12px 40px #0004;color:var(--fg)}
+dialog.share::backdrop{background:#0007}
+dialog.share .apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+dialog.share .apps a,dialog.share .apps button{display:block;text-align:center;padding:11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg);font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+dialog.share form{text-align:right}

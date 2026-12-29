@@ -50,9 +50,7 @@ function keepImage(value) {
   return 'img/' + name;
 }
 for (const p of db.products) if (!p.images) { p.images = p.image ? [keepImage(p.image)] : []; delete p.image; }
-db.banners ??= db.settings.heroTitle && db.settings.heroTitle !== fresh.banners[0].title
-  ? [{ ...fresh.banners[0], title: db.settings.heroTitle, text: db.settings.heroText || '' }, ...fresh.banners.slice(1)]
-  : fresh.banners;
+db.banners ??= [];
 db.reviews ??= [];
 for (const o of db.orders) o.history ??= [{ status: 'pending', at: o.createdAt }, ...(o.status === 'pending' ? [] : [{ status: o.status, at: null }])];
 save();
@@ -484,6 +482,14 @@ async function ownerApi(req, res, url) {
     db.settings = { ...db.settings, qrImage, upiId: text(b.upiId, 80, 'UPI ID'), supportPhone: text(b.supportPhone, 20, 'Support phone', false), storeName: text(b.storeName, 30, 'Store name'), shippingFee: num(b.shippingFee, 'Shipping fee'), freeShippingOver: num(b.freeShippingOver, 'Free shipping limit'), deliveryDays: num(b.deliveryDays, 'Delivery days', 60) };
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
   }
+  if (url === '/api/clear' && req.method === 'POST') {
+    const b = await readBody(req, 2000);
+    if (!checkPassword(String(b.password || ''), db.owner)) throw new HttpError(400, 'Wrong password. Nothing was deleted');
+    Object.assign(db, { products: [], banners: [], orders: [], reviews: [] });
+    save();
+    for (const f of fs.readdirSync(UPLOADS)) fs.unlinkSync(path.join(UPLOADS, f));
+    broadcast('orders'); broadcast('catalog'); return json(res, 200, { ok: true });
+  }
   if (url === '/api/password' && req.method === 'PUT') {
     const b = await readBody(req, 2000);
     if (!checkPassword(String(b.current || ''), db.owner)) throw new HttpError(400, 'Current password is wrong');
@@ -515,6 +521,22 @@ function serve(res, root, url) {
 }
 const DIR = n => path.join(__dirname, n);
 
+/* a shared product link: chat apps read the name, price and photo, people are sent on to the product */
+function sharePage(req, res, id) {
+  const p = db.products.find(p => p.id === id && p.active);
+  if (!p) { res.writeHead(302, { Location: '../' }); return res.end(); }
+  const h = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const origin = `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`;
+  const image = p.images[0] && (p.images[0].startsWith('img/') ? `${origin}/${p.images[0]}` : p.images[0]);
+  const title = `${p.name} - ₹${p.price.toLocaleString('en-IN')}`;
+  const about = `${p.tagline || p.category} | ${db.settings.storeName}`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${h(title)}</title>
+<meta property="og:type" content="product"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(about)}">
+<meta property="og:url" content="${h(`${origin}/p/${p.id}`)}">${image ? `<meta property="og:image" content="${h(image)}"><meta name="twitter:card" content="summary_large_image">` : ''}
+</head><body><a href="../#/p/${p.id}">${h(title)}</a><script>location.replace('../#/p/${p.id}')</script></body></html>`);
+}
+
 function app(kind) {
   return async (req, res) => {
     try {
@@ -539,6 +561,8 @@ function app(kind) {
         if (url === '/api/events') return sse(req, res, 'store');
         return await storeApi(req, res, url);
       }
+      const shared = site === 'store' && /^\/p\/([\w-]+)$/.exec(url);
+      if (shared) return sharePage(req, res, shared[1]);
       serve(res, DIR(site), url);
     } catch (e) {
       if (!e.status) console.error(e);

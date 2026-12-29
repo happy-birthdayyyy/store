@@ -18,10 +18,10 @@ Before going live:
 - Give the `data/` folder persistent storage (`DATA_DIR` setting), or orders are lost on redeploy.
 - Payments are by UPI QR. The customer enters the transaction ID; you check your payment app,
   then Approve or Reject in the owner panel. Change the QR under Settings.
-- Replace the sample products, prices, warranty and returns text with your real ones.
+- Add your products and banners, and check the prices, warranty and returns text with your real ones.
 
 ## Your data
-Everything is in `data/db.json`. Copy it to back up. Delete it to reset to the sample store
+Everything is in `data/db.json`. Copy it to back up. Delete it to reset to an empty store
 (this also resets the password).
 
 ## Owner panel extras

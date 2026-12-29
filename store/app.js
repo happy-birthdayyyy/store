@@ -63,6 +63,36 @@ function priceBox(button = '') {
     ${t.saved ? `<p style="color:var(--green);font-weight:700;margin-bottom:10px">You save ${money(t.saved)}</p>` : ''}${button}</aside>`;
 }
 
+/* ---------- share a product ---------- */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('Link copied'); }
+  catch { prompt('Copy this link', text); }
+}
+async function share(p) {
+  const url = new URL('p/' + encodeURIComponent(p.id), location.origin + location.pathname).href;
+  const text = `${p.name} for ${money(p.price)} on ${data.settings.storeName}`;
+  if (navigator.share) {
+    try { return await navigator.share({ title: p.name, text, url }); }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const e = encodeURIComponent;
+  const apps = [['WhatsApp', `https://wa.me/?text=${e(text + ' ' + url)}`], ['Telegram', `https://t.me/share/url?url=${e(url)}&text=${e(text)}`],
+    ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${e(url)}`], ['X', `https://twitter.com/intent/tweet?url=${e(url)}&text=${e(text)}`],
+    ['Email', `mailto:?subject=${e(p.name)}&body=${e(text + '\n' + url)}`]];
+  const box = document.createElement('dialog');
+  box.className = 'share';
+  box.innerHTML = `<h2>Share this product</h2><p class="muted">${esc(p.name)}</p>
+    <div class="apps">${apps.map(([name, link]) => `<a href="${esc(link)}" target="_blank" rel="noopener">${name}</a>`).join('')}<button type="button" data-copy>Copy link</button></div>
+    <form method="dialog"><button class="btn line">Close</button></form>`;
+  document.body.appendChild(box);
+  box.onclose = () => box.remove();
+  box.onclick = ev => {
+    if (ev.target.closest('[data-copy]')) { copyText(url); box.close(); }
+    else if (ev.target === box || ev.target.closest('a')) box.close();
+  };
+  box.showModal();
+}
+
 /* ---------- pages ---------- */
 const banner = b => {
   const inner = `${b.image ? `<img src="${esc(b.image)}" alt="${esc(b.title ? '' : 'Offer')}">` : ''}
@@ -146,7 +176,7 @@ function product(id) {
   if (!p) return view.innerHTML = '<div class="panel center"><h1>This product is no longer available</h1><a class="btn" href="#/">Go to home</a></div>';
   if (!p.colors.some(c => c.name === chosen)) chosen = p.colors[0].name;
   const similar = data.products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 5);
-  view.innerHTML = `<div class="panel section product"><div class="gallery"><img class="photo" id="photo" src="${esc(picture(p, chosen))}" alt="${esc(p.name)}">
+  view.innerHTML = `<div class="panel section product"><div class="gallery"><button type="button" class="sharebtn" id="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg> Share</button><img class="photo" id="photo" src="${esc(picture(p, chosen))}" alt="${esc(p.name)}">
     ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-pic="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}</div>
     <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${ratingBadge(p.rating)}${priceHTML(p)}
       ${p.stock > 0 ? `<p>Delivery by <b>${day(Date.now() + data.settings.deliveryDays * 86400e3)}</b> if ordered today</p>` : ''}
@@ -158,6 +188,7 @@ function product(id) {
     <section class="panel section" id="reviews"><h2>Ratings and reviews</h2></section>
     ${similar.length ? `<section class="panel"><h2>Similar products</h2><div class="grid">${similar.map(card).join('')}</div></section>` : ''}`;
   showReviews(p);
+  $('#share').onclick = () => share(p);
   $$('[data-color]').forEach(b => b.onclick = () => { chosen = b.dataset.color; product(id); });
   $$('[data-pic]').forEach(b => b.onclick = () => {
     $('#photo').src = p.images[b.dataset.pic];

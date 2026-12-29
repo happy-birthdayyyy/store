@@ -154,7 +154,11 @@ const views = {
       <div class="card"><h3>Restore</h3><p class="muted">After a server restart, choose a backup file here (.json). A full backup brings back everything at once. With separate files, restore products first, then orders.</p>
         <div class="form"><label>Backup file<input type="file" id="restore" accept=".json,application/json"></label>
         <label class="check"><input type="checkbox" id="prune" checked> For a full or products file, remove products and banners that are not in it</label>
-        <p id="progress" role="status"></p></div></div>`;
+        <p id="progress" role="status"></p></div></div>
+      <div class="card"><h3>Clear all data</h3><p class="muted">Permanently deletes every product, photo, order, review and banner from the website. Store settings, payment QR and your password stay. Download a full backup first if you may want anything back.</p>
+        <form class="form" id="wipe"><label>Owner password<input type="password" name="password" required autocomplete="current-password"></label>
+        <label class="check"><input type="checkbox" name="bills" checked> Also delete billing data (TARGET bills) saved in this browser</label>
+        <p class="err" role="alert"></p><div><button class="btn">Clear all data</button></div></form></div>`;
   },
   settings() {
     const s = db.settings;
@@ -209,6 +213,7 @@ function render() {
   submit('#strip', async d => { await api('announcement', 'PUT', d); db.settings.announcement = d.announcement; }, 'Strip saved');
   if ($('#import')) { $('#import').onclick = importer; $('#template').onclick = template; }
   $$('[data-export]').forEach(b => b.onclick = () => download(b.dataset.export, b));
+  if ($('#wipe')) $('#wipe').onsubmit = wipe;
   if ($('#sheet')) { $('#sheet').onclick = sheet; $('#restore').onchange = e => restoreFile(e.target); }
   submit('#settings', d => api('settings', 'PUT', d), 'Settings saved');
   submit('#password', d => api('password', 'PUT', d), 'Password changed', true);
@@ -402,6 +407,21 @@ async function download(kind, button) {
     try { for (const k of kind === 'full' ? ['full', 'products', 'orders'] : [kind]) localStorage.setItem('backup-' + k, file.createdAt); } catch {}
     render(); toast('Backup downloaded');
   } catch (e) { toast(e.message); button.disabled = false; }
+}
+async function wipe(e) {
+  e.preventDefault();
+  const form = e.target, err = $('.err', form), { password, bills } = form.elements;
+  err.textContent = '';
+  if (!await ask('Delete all data for good? This cannot be undone.', 'Delete everything', 'Cancel')) return;
+  try {
+    await api('clear', 'POST', { password: password.value });
+    try {
+      if (bills.checked) for (const store of [localStorage, sessionStorage])
+        for (const k of Object.keys(store)) if (/^(targetbills:|tb-)/.test(k)) store.removeItem(k);
+      for (const k of ['full', 'products', 'orders']) localStorage.removeItem('backup-' + k);
+    } catch {}
+    db = await api('data'); render(); toast('All data deleted');
+  } catch (x) { err.textContent = x.message; }
 }
 function sheet() {
   // a leading quote stops Excel from running customer text as a formula
