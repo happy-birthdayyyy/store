@@ -196,8 +196,16 @@ function product(id) {
   if (!p) return view.innerHTML = '<div class="panel center"><h1>This product is no longer available</h1><a class="btn" href="#/">Go to home</a></div>';
   chosen = { id, pick: startPick(p, chosen.id === id ? chosen.pick : []) };
   const similar = data.products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 5);
-  const choice = (o, i) => `<div><b>${esc(o.name)}</b><div class="chips">${o.values.map(v => `<button data-option="${i}" data-value="${esc(v.name)}" aria-pressed="${chosen.pick[i] === v.name}">
-    ${v.images.length ? `<img src="${esc(v.images[0])}" alt="">` : v.hex ? `<i style="background:${esc(v.hex)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div></div>`;
+  // options with pictures (usually colour) are shown as a row of picture tiles, the rest as buttons
+  const choice = (o, i) => {
+    const tiles = o.values.some(v => v.images.length);
+    const button = v => `<button type="button" data-option="${i}" data-value="${esc(v.name)}" aria-pressed="${chosen.pick[i] === v.name}" ${tiles ? `aria-label="${esc(v.name)}" title="${esc(v.name)}"` : ''}>
+      ${tiles && v.images.length ? `<img src="${esc(v.images[0])}" alt="">` : `${v.hex ? `<i style="background:${esc(v.hex)}"></i>` : ''}<span>${esc(v.name)}</span>`}</button>`;
+    return tiles
+      ? `<div><p class="picked"><b>Selected ${esc(o.name)}:</b> <span data-picked="${i}">${esc(chosen.pick[i] || '')}</span></p>
+          <div class="swatches"><div class="tilerow">${o.values.map(button).join('')}</div><button type="button" class="more" aria-label="More choices" hidden>›</button></div></div>`
+      : `<div><p class="picked"><b>Select ${esc(o.name)}</b></p><div class="chips">${o.values.map(button).join('')}</div></div>`;
+  };
   view.innerHTML = `<div class="panel section product"><div class="gallery">
       <div class="stage"><div class="strip" id="strip-photos"></div><button type="button" class="sharebtn" id="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg> Share</button></div>
       <div class="dots2" id="dots"></div><div class="thumbs" id="thumbs"></div><p class="muted hint">Tap the picture to see it full size and zoom</p></div>
@@ -232,9 +240,19 @@ function product(id) {
   $$('[data-option]').forEach(b => b.onclick = () => {
     chosen.pick[b.dataset.option] = b.dataset.value;
     $$(`[data-option="${b.dataset.option}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+    const name = $(`[data-picked="${b.dataset.option}"]`);
+    if (name) name.textContent = b.dataset.value;
     gallery();
   });
   $('#share').onclick = () => share(p);
+  // the arrow appears only while there are more tiles off the right edge
+  $$('.swatches').forEach(box => {
+    const row = $('.tilerow', box), more = $('.more', box);
+    const check = () => more.hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+    row.onscroll = check;
+    new ResizeObserver(check).observe(row);
+    more.onclick = () => row.scrollBy({ left: row.clientWidth * 0.8, behavior: 'smooth' });
+  });
   $('#add').onclick = () => addToCart(p, chosen.pick) && toast('Added to cart');
   $('#buy').onclick = () => {
     const have = chosen.pick.every(Boolean) && cart.some(l => l.id === p.id && l.color === label(p, chosen.pick));
