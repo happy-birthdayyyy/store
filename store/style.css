@@ -211,3 +211,26 @@ dialog.viewer[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
 .swatches .more{position:absolute;right:4px;top:50%;translate:0 -50%;width:44px;height:44px;border:0;border-radius:50%;background:#fffffff2;color:#111;font-size:1.7rem;box-shadow:0 2px 10px #0004;cursor:pointer}
 .info .chips button{min-width:64px;min-height:56px;justify-content:center;border-width:1px;border-radius:12px;background:#fff;color:var(--fg)}
 .info .chips button[aria-pressed=true]{border:2px solid #111}
+
+/* buy bar: stays on screen, like Flipkart */
+.info{display:flex;flex-direction:column}
+.buybar{position:sticky;bottom:0;z-index:5;margin-top:auto;display:flex;gap:10px;padding:10px 0;background:#fff}
+.buybar .btn{min-height:54px}
+.buybar .cartbtn{flex:none;width:58px;padding:0;display:grid;place-items:center;background:#fff;color:#111;border:1px solid var(--line);border-radius:12px}
+.buybar .buynow{flex:1;background:#ffd814;color:#111;border-radius:12px;font-size:1.1rem}
+/* wide screens show every photo at once, two in a row */
+@media(min-width:901px){
+  .strip{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:visible}
+  .strip button:only-child{grid-column:1/-1}
+  .strip .photo{aspect-ratio:4/5;padding:10px}
+  .strip button:only-child .photo{aspect-ratio:1}
+  .dots2{display:none}
+}
+/* phones: one photo to swipe, and the buy bar is fixed to the bottom of the screen */
+@media(max-width:900px){
+  .buybar{position:fixed;left:0;right:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px #0002}
+  body:has(.buybar){padding-bottom:78px}
+}
+body:has(.buybar) #toast{bottom:90px}
+.upiapp{display:none}
+@media(pointer:coarse){.upiapp{display:block;width:100%;max-width:260px}}

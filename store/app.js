@@ -1,5 +1,6 @@
 import { art } from './art.js';
 import { openViewer } from './viewer.js';
+import qrcode from './qrcode.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -208,35 +209,33 @@ function product(id) {
   };
   view.innerHTML = `<div class="panel section product"><div class="gallery">
       <div class="stage"><div class="strip" id="strip-photos"></div><button type="button" class="sharebtn" id="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg> Share</button></div>
-      <div class="dots2" id="dots"></div><div class="thumbs" id="thumbs"></div><p class="muted hint">Tap the picture to see it full size and zoom</p></div>
+      <div class="dots2" id="dots"></div><p class="muted hint">Tap the picture to see it full size and zoom</p></div>
     <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${ratingBadge(p.rating)}${priceHTML(p)}
       ${p.stock > 0 ? `<p>Delivery by <b>${day(Date.now() + data.settings.deliveryDays * 86400e3)}</b> if ordered today</p>` : ''}
       <p>${totals().ship === 0 && cart.length ? 'Free delivery' : p.price >= data.settings.freeShippingOver ? 'Free delivery' : `Delivery ${money(data.settings.shippingFee)}, free above ${money(data.settings.freeShippingOver)}`}</p>
       ${p.options.map(choice).join('')}
       ${p.stock < 1 ? '<p class="warn">Sold out</p>' : p.stock <= 5 ? `<p class="warn">Hurry, only ${p.stock} left</p>` : ''}
-      <div class="actions"><button class="btn add" id="add" ${p.stock < 1 ? 'disabled' : ''}>Add to cart</button><button class="btn buy" id="buy" ${p.stock < 1 ? 'disabled' : ''}>Buy now</button></div>
-      <div><b>Description</b><p>${esc(p.description || p.tagline)}</p></div></div></div>
+      <div><b>Description</b><p>${esc(p.description || p.tagline)}</p></div>
+      <div class="buybar"><button class="btn cartbtn" id="add" aria-label="Add to cart" title="Add to cart" ${p.stock < 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.6 11.5h10.6L20.5 9"/><circle cx="9.5" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/><path d="M13.5 3v7M10 6.5h7"/></svg></button><button class="btn buynow" id="buy" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Sold out' : `Buy at ${money(p.price)}`}</button></div></div></div>
     <section class="panel section" id="reviews"><h2>Ratings and reviews</h2></section>
     ${similar.length ? `<section class="panel"><h2>Similar products</h2><div class="grid">${similar.map(card).join('')}</div></section>` : ''}`;
   showReviews(p);
 
   const strip = $('#strip-photos');
   let list = [], at = 0;
-  const mark = i => { at = i; $$('#thumbs button, #dots i').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.pic) === i)); };
+  const mark = i => { at = i; $$('#dots i').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.pic) === i)); };
   const show = (i, smooth) => { strip.scrollTo({ left: i * strip.clientWidth, behavior: smooth ? 'smooth' : 'instant' }); mark(i); };
   const gallery = () => {
     const next = photos(p, chosen.pick);
     if (next.join() === list.join()) return;
     list = next;
     strip.innerHTML = list.map((src, i) => `<button type="button" data-open="${i}" aria-label="Open photo ${i + 1} full size"><img class="photo" src="${esc(src)}" alt="${esc(p.name)}"></button>`).join('');
-    $('#thumbs').innerHTML = list.length > 1 ? list.map((src, i) => `<button type="button" data-pic="${i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('') : '';
     $('#dots').innerHTML = list.length > 1 ? list.map((_, i) => `<i data-pic="${i}"></i>`).join('') : '';
     show(0);
   };
   gallery();
   strip.onscroll = () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); if (i !== at) mark(i); };
   strip.onclick = e => { const b = e.target.closest('[data-open]'); if (b) openViewer(list, Number(b.dataset.open), p.name, i => show(i)); };
-  $('#thumbs').onclick = e => { const b = e.target.closest('[data-pic]'); if (b) show(Number(b.dataset.pic), true); };
   $$('[data-option]').forEach(b => b.onclick = () => {
     chosen.pick[b.dataset.option] = b.dataset.value;
     $$(`[data-option="${b.dataset.option}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -305,15 +304,27 @@ async function shrink(file) {
 }
 
 let paying = false;
+// a UPI payment link that already carries the amount, so the customer's app fills it in
+function upiLink(amount) {
+  const s = data.settings, id = String(s.upiId).trim();
+  if (!/^[\w.\-]+@[\w.\-]+$/.test(id)) return '';
+  return `upi://pay?pa=${id}&pn=${encodeURIComponent(s.storeName)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`${s.storeName} order`)}`;
+}
+function qrFor(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text); qr.make();
+  return qr.createDataURL(8, 32);
+}
 function payment(quote) {
   paying = true;                                // live updates must not wipe this page
-  const s = data.settings;
+  const s = data.settings, link = upiLink(quote.total);
   view.innerHTML = `<section class="panel">${steps(1)}<div class="pay">
-    <div class="qrbox"><p>Pay exactly</p><p class="amount">${money(quote.total)}</p><img src="${esc(s.qrImage)}" alt="UPI payment QR code">
+    <div class="qrbox"><p>Pay exactly</p><p class="amount">${money(quote.total)}</p><img src="${link ? qrFor(link) : esc(s.qrImage)}" alt="UPI payment QR code for ${money(quote.total)}">
+      ${link ? `<p class="muted">The amount is filled in when you scan</p><a class="btn buy upiapp" href="${esc(link)}">Pay ${money(quote.total)} in UPI app</a>` : ''}
       <p>UPI ID: <b>${esc(s.upiId)}</b></p><button type="button" class="btn line" id="copy">Copy UPI ID</button></div>
     <div><h2>Scan, pay, then tell us</h2><ol>
-        <li>Scan the QR with any UPI app. On this same phone, copy the UPI ID and pay to it.</li>
-        <li>Enter the amount <b>${money(quote.total)}</b> and pay.</li>
+        <li>Scan the QR with any UPI app. Paying on this same phone? Tap <b>Pay in UPI app</b>.</li>
+        <li>Check that the amount is <b>${money(quote.total)}</b> and pay. If your app refuses, copy the UPI ID and pay to it.</li>
         <li>Copy the UTR or transaction ID from your payment app and enter it below.</li></ol>
       <form class="fields" id="paid">
         <label class="field">UTR / transaction ID<input name="utr" required minlength="8" maxlength="30" autocomplete="off" placeholder="Usually 12 digits"></label>

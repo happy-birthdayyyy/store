@@ -166,8 +166,8 @@ const views = {
     return `<div class="top"><h1>Settings</h1></div>
       <div class="card"><h3>Storefront</h3><form class="form" id="settings">${f('storeName', 'Store name')}
         <h3>Payment</h3><img class="qr" id="qrPreview" src="${esc(s.qrImage)}" alt="Current payment QR">
-        <label>Replace QR image<input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp"></label><input type="hidden" name="qrImage">
-        <div class="two">${f('upiId', 'UPI ID (must match the QR)')}${f('supportPhone', 'Support phone shown to customers')}</div>
+        <label>Backup QR image (checkout makes its own QR from the UPI ID and order amount)<input type="file" id="qrFile" accept="image/png,image/jpeg,image/webp"></label><input type="hidden" name="qrImage">
+        <div class="two">${f('upiId', 'UPI ID (all payments go to this ID)')}${f('supportPhone', 'Support phone shown to customers')}</div>
         ${f('deliveryDays', 'Usual delivery time in days', 'number')}
         <div class="two">${f('shippingFee', 'Delivery fee (₹)', 'number')}${f('freeShippingOver', 'Free delivery above (₹)', 'number')}</div><p class="err"></p><div><button class="btn">Save settings</button></div></form></div>
       <div class="card"><h3>Change password</h3><form class="form" id="password">
