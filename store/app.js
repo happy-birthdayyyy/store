@@ -105,14 +105,19 @@ function startSlider() {
   clearInterval(slider);
   const track = $('.slides'); if (!track) return;
   const n = track.children.length;
+  // the slider is as tall as the banner on screen, so no banner gets empty bands or is cut
+  const fit = () => { const h = track.children[slide]?.offsetHeight; if (h) track.style.height = h + 'px'; };
+  const sizes = new ResizeObserver(fit);
+  [...track.children].forEach(c => sizes.observe(c));
   const go = i => {
     slide = (i + n) % n;
+    fit();
     track.scrollTo({ left: slide * track.clientWidth });
     $$('.dots button').forEach((d, k) => d.setAttribute('aria-current', k === slide));
   };
   $$('[data-move]').forEach(b => b.onclick = () => go(slide + Number(b.dataset.move)));
   $$('.dots button').forEach((b, i) => b.onclick = () => go(i));
-  track.onscroll = () => { slide = Math.round(track.scrollLeft / track.clientWidth); $$('.dots button').forEach((d, k) => d.setAttribute('aria-current', k === slide)); };
+  track.onscroll = () => { slide = Math.round(track.scrollLeft / track.clientWidth); fit(); $$('.dots button').forEach((d, k) => d.setAttribute('aria-current', k === slide)); };
   go(Math.min(slide, n - 1));
   if (n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches)
     slider = setInterval(() => { if (!track.isConnected) clearInterval(slider); else if (!track.parentElement.matches(':hover, :focus-within')) go(slide + 1); }, 5000);

@@ -314,7 +314,7 @@ function bannerEditor(b) {
     <div class="two">${f('button', 'Button label', 24)}<label>Opens<select name="link">${links.map(([val, l]) => `<option value="${esc(val)}" ${val === v.link ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
     <div class="two"><label>Place<select name="place"><option value="top" ${v.place === 'top' ? 'selected' : ''}>Top slider</option><option value="middle" ${v.place === 'middle' ? 'selected' : ''}>Middle of home page</option></select></label>
     <label>Background colour<input type="color" name="color" value="${esc(v.color)}"></label></div>
-    <label>Banner picture (optional, wide, about 1600 × 500)<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
+    <label>Banner picture (optional). Best size 1600 × 600. The whole picture is shown, so keep any writing in it large for phones<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
     <div class="photos"></div>
     <label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}> Show on store</label>
     <p class="err" role="alert"></p>
