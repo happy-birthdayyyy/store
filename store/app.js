@@ -1,4 +1,5 @@
 import { art } from './art.js';
+import { openViewer } from './viewer.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -22,7 +23,18 @@ let address = {};
 const filters = { max: 0, stock: false, deals: false, sort: 'popular' };
 
 const find = id => data.products.find(p => p.id === id);
-const picture = (p, color) => p.images[0] || art(p.model, p.colors.find(c => c.name === color)?.hex || p.colors[0].hex);
+/* ---------- variants: each option (colour, size, anything) may bring its own pictures ---------- */
+const picked = (p, pick = []) => p.options.map((o, i) => o.values.find(v => v.name === pick[i]));
+const label = (p, pick) => p.options.map((o, i) => `${o.name}: ${pick[i]}`).join(', ');
+function photos(p, pick) {
+  const chosen = picked(p, pick), all = p.options.flatMap(o => o.values);
+  const own = chosen.find(v => v?.images.length)?.images || (p.images.length ? p.images : all.find(v => v.images.length)?.images);
+  return own || [art(p.model, chosen.find(v => v?.hex)?.hex || all.find(v => v.hex)?.hex || '#8a93a6')];
+}
+const picture = (p, pick) => photos(p, pick)[0];
+// colours and picture choices start selected; a size or other plain choice must be tapped by the buyer
+const startPick = (p, old = []) => p.options.map((o, i) => o.values.some(v => v.name === old[i]) ? old[i]
+  : o.values.length === 1 || o.values.some(v => v.hex || v.images.length) ? o.values[0].name : undefined);
 const off = p => p.compareAt > p.price ? Math.round((1 - p.price / p.compareAt) * 100) : 0;
 const priceHTML = p => `<span class="price"><b>${money(p.price)}</b>${off(p) ? `<s>${money(p.compareAt)}</s><em>${off(p)}% off</em>` : ''}</span>`;
 const ratingBadge = r => r?.count ? `<span class="rating"><b>${r.avg} ★</b> (${r.count})</span>` : '';
@@ -41,11 +53,14 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
-function addToCart(p, color) {
+function addToCart(p, pick) {
+  const missing = p.options.find((o, i) => !pick[i]);
+  if (missing) { toast(`Please choose ${missing.name}`); return false; }
   const have = cart.filter(l => l.id === p.id).reduce((s, l) => s + l.qty, 0);
   if (have >= Math.min(p.stock, 20)) { toast(`Only ${p.stock} of ${p.name} available`); return false; }
+  const color = label(p, pick);
   const line = cart.find(l => l.id === p.id && l.color === color);
-  line ? line.qty++ : cart.push({ id: p.id, color, qty: 1 });
+  line ? line.qty++ : cart.push({ id: p.id, pick: [...pick], color, qty: 1 });
   saveCart(); return true;
 }
 function totals() {
@@ -139,7 +154,7 @@ function home() {
 function listing(category, query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = data.products.filter(p => (!category || p.category === category) &&
-    words.every(w => `${p.name} ${p.category} ${p.tagline} ${p.description} ${p.colors.map(c => c.name).join(' ')}`.toLowerCase().includes(w)));
+    words.every(w => `${p.name} ${p.category} ${p.tagline} ${p.description} ${p.options.flatMap(o => o.values.map(v => v.name)).join(' ')}`.toLowerCase().includes(w)));
   const title = query ? `Results for "${query}"` : category;
   view.innerHTML = `<div class="listing"><aside class="panel filters"><h2>Filters</h2>
       <fieldset><legend>Price</legend>${[0, 1000, 5000, 20000].map(v => `<label><input type="radio" name="max" value="${v}" ${filters.max === v ? 'checked' : ''}> ${v ? 'Under ' + money(v) : 'Any price'}</label>`).join('')}</fieldset>
@@ -175,32 +190,56 @@ async function showReviews(p) {
       <p class="muted">${esc(r.name)} · Verified buyer · ${new Date(r.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p></article>`).join('')}`;
 }
 
-let chosen = '';
+let chosen = { id: '', pick: [] };
 function product(id) {
   const p = find(id);
   if (!p) return view.innerHTML = '<div class="panel center"><h1>This product is no longer available</h1><a class="btn" href="#/">Go to home</a></div>';
-  if (!p.colors.some(c => c.name === chosen)) chosen = p.colors[0].name;
+  chosen = { id, pick: startPick(p, chosen.id === id ? chosen.pick : []) };
   const similar = data.products.filter(x => x.category === p.category && x.id !== p.id).slice(0, 5);
-  view.innerHTML = `<div class="panel section product"><div class="gallery"><button type="button" class="sharebtn" id="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg> Share</button><img class="photo" id="photo" src="${esc(picture(p, chosen))}" alt="${esc(p.name)}">
-    ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-pic="${i}" aria-pressed="${!i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}</div>
+  const choice = (o, i) => `<div><b>${esc(o.name)}</b><div class="chips">${o.values.map(v => `<button data-option="${i}" data-value="${esc(v.name)}" aria-pressed="${chosen.pick[i] === v.name}">
+    ${v.images.length ? `<img src="${esc(v.images[0])}" alt="">` : v.hex ? `<i style="background:${esc(v.hex)}"></i>` : ''}${esc(v.name)}</button>`).join('')}</div></div>`;
+  view.innerHTML = `<div class="panel section product"><div class="gallery">
+      <div class="stage"><div class="strip" id="strip-photos"></div><button type="button" class="sharebtn" id="share"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg> Share</button></div>
+      <div class="dots2" id="dots"></div><div class="thumbs" id="thumbs"></div><p class="muted hint">Tap the picture to see it full size and zoom</p></div>
     <div class="info"><a class="muted" href="#/c/${encodeURIComponent(p.category)}">${esc(p.category)}</a><h1>${esc(p.name)}</h1><p class="muted">${esc(p.tagline)}</p>${ratingBadge(p.rating)}${priceHTML(p)}
       ${p.stock > 0 ? `<p>Delivery by <b>${day(Date.now() + data.settings.deliveryDays * 86400e3)}</b> if ordered today</p>` : ''}
       <p>${totals().ship === 0 && cart.length ? 'Free delivery' : p.price >= data.settings.freeShippingOver ? 'Free delivery' : `Delivery ${money(data.settings.shippingFee)}, free above ${money(data.settings.freeShippingOver)}`}</p>
-      <div><b>Colour</b><div class="chips">${p.colors.map(c => `<button data-color="${esc(c.name)}" aria-pressed="${c.name === chosen}"><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</button>`).join('')}</div></div>
+      ${p.options.map(choice).join('')}
       ${p.stock < 1 ? '<p class="warn">Sold out</p>' : p.stock <= 5 ? `<p class="warn">Hurry, only ${p.stock} left</p>` : ''}
       <div class="actions"><button class="btn add" id="add" ${p.stock < 1 ? 'disabled' : ''}>Add to cart</button><button class="btn buy" id="buy" ${p.stock < 1 ? 'disabled' : ''}>Buy now</button></div>
       <div><b>Description</b><p>${esc(p.description || p.tagline)}</p></div></div></div>
     <section class="panel section" id="reviews"><h2>Ratings and reviews</h2></section>
     ${similar.length ? `<section class="panel"><h2>Similar products</h2><div class="grid">${similar.map(card).join('')}</div></section>` : ''}`;
   showReviews(p);
-  $('#share').onclick = () => share(p);
-  $$('[data-color]').forEach(b => b.onclick = () => { chosen = b.dataset.color; product(id); });
-  $$('[data-pic]').forEach(b => b.onclick = () => {
-    $('#photo').src = p.images[b.dataset.pic];
-    $$('[data-pic]').forEach(x => x.setAttribute('aria-pressed', x === b));
+
+  const strip = $('#strip-photos');
+  let list = [], at = 0;
+  const mark = i => { at = i; $$('#thumbs button, #dots i').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.pic) === i)); };
+  const show = (i, smooth) => { strip.scrollTo({ left: i * strip.clientWidth, behavior: smooth ? 'smooth' : 'instant' }); mark(i); };
+  const gallery = () => {
+    const next = photos(p, chosen.pick);
+    if (next.join() === list.join()) return;
+    list = next;
+    strip.innerHTML = list.map((src, i) => `<button type="button" data-open="${i}" aria-label="Open photo ${i + 1} full size"><img class="photo" src="${esc(src)}" alt="${esc(p.name)}"></button>`).join('');
+    $('#thumbs').innerHTML = list.length > 1 ? list.map((src, i) => `<button type="button" data-pic="${i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('') : '';
+    $('#dots').innerHTML = list.length > 1 ? list.map((_, i) => `<i data-pic="${i}"></i>`).join('') : '';
+    show(0);
+  };
+  gallery();
+  strip.onscroll = () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); if (i !== at) mark(i); };
+  strip.onclick = e => { const b = e.target.closest('[data-open]'); if (b) openViewer(list, Number(b.dataset.open), p.name, i => show(i)); };
+  $('#thumbs').onclick = e => { const b = e.target.closest('[data-pic]'); if (b) show(Number(b.dataset.pic), true); };
+  $$('[data-option]').forEach(b => b.onclick = () => {
+    chosen.pick[b.dataset.option] = b.dataset.value;
+    $$(`[data-option="${b.dataset.option}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+    gallery();
   });
-  $('#add').onclick = () => addToCart(p, chosen) && toast('Added to cart');
-  $('#buy').onclick = () => { if (cart.some(l => l.id === p.id && l.color === chosen) || addToCart(p, chosen)) location.hash = '#/checkout'; };
+  $('#share').onclick = () => share(p);
+  $('#add').onclick = () => addToCart(p, chosen.pick) && toast('Added to cart');
+  $('#buy').onclick = () => {
+    const have = chosen.pick.every(Boolean) && cart.some(l => l.id === p.id && l.color === label(p, chosen.pick));
+    if (have || addToCart(p, chosen.pick)) location.hash = '#/checkout';
+  };
 }
 
 const emptyCart = () => view.innerHTML = '<div class="panel center"><h1>Your cart is empty</h1><a class="btn" href="#/">Shop now</a></div>';
@@ -208,12 +247,12 @@ function cartPage() {
   if (!cart.length) return emptyCart();
   view.innerHTML = `<div class="split"><section class="panel"><h2>My cart</h2>${cart.map((l, i) => {
     const p = find(l.id);
-    return `<div class="row"><img src="${esc(picture(p, l.color))}" alt=""><div><a href="#/p/${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><p class="muted">${esc(l.color)}</p>${priceHTML(p)}
+    return `<div class="row"><img src="${esc(picture(p, l.pick))}" alt=""><div><a href="#/p/${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><p class="muted">${esc(l.color)}</p>${priceHTML(p)}
       <div class="qty"><button data-q="-1" data-i="${i}" aria-label="Remove one">−</button><b>${l.qty}</b><button data-q="1" data-i="${i}" aria-label="Add one">+</button><button class="remove" data-q="0" data-i="${i}">Remove</button></div></div></div>`;
   }).join('')}</section>${priceBox('<a class="btn buy" style="display:block" href="#/checkout">Place order</a>')}</div>`;
   $$('[data-q]').forEach(b => b.onclick = () => {
     const i = Number(b.dataset.i), l = cart[i], change = Number(b.dataset.q);
-    if (change === 1 && !addToCart(find(l.id), l.color)) return;
+    if (change === 1 && !addToCart(find(l.id), l.pick)) return;
     if (change === -1) l.qty--;
     if (change === 0 || l.qty < 1) cart.splice(i, 1);
     saveCart(); cartPage();
@@ -298,7 +337,12 @@ function headline(o) {
   if (o.status === 'pending') return 'Checking your payment';
   return o.eta ? 'Delivery expected by ' + day(o.eta + 'T00:00') : STAGE[o.status];
 }
-const itemImage = i => { const p = find(i.id); return p ? picture(p, i.color) : art('bag', '#8a93a6'); };
+const itemImage = i => {
+  const p = find(i.id);
+  if (!p) return art('bag', '#8a93a6');
+  const parts = String(i.color).split(', ');
+  return picture(p, p.options.map(o => o.values.find(v => i.color === v.name || parts.includes(`${o.name}: ${v.name}`))?.name));
+};
 const orderCard = o => `<a class="row order" href="#/order/${esc(o.id)}"><img src="${esc(itemImage(o.items[0]))}" alt=""><div>
   <b>${esc(o.items[0].name)}${o.items.length > 1 ? ` + ${o.items.length - 1} more` : ''}</b><p class="muted">${esc(o.id)} · ${money(o.total)}</p></div>
   <div><p class="dot ${esc(o.status)}">${headline(o)}</p><p class="muted">${STAGE[o.status]}${o.location && !['delivered', 'cancelled'].includes(o.status) ? ' · ' + esc(o.location) : ''}</p></div></a>`;
@@ -419,7 +463,9 @@ async function load() {
   const cats = [...new Set(data.products.map(p => p.category))];
   $('#cats').innerHTML = cats.map(c => `<a href="#/c/${encodeURIComponent(c)}"><img src="${esc(picture(data.products.find(p => p.category === c)))}" alt="">${esc(c)}</a>`).join('');
   $('#suggest').innerHTML = [...cats, ...data.products.map(p => p.name)].map(v => `<option value="${esc(v)}">`).join('');
-  cart = cart.filter(l => find(l.id)?.stock > 0);
+  // drop cart lines whose product or chosen option no longer exists
+  cart = cart.filter(l => { const p = find(l.id); return p?.stock > 0 && picked(p, l.pick).every(Boolean); });
+  cart.forEach(l => { const p = find(l.id); l.pick ||= []; l.color = label(p, l.pick); });
   cart.forEach(l => l.qty = Math.min(l.qty, find(l.id).stock));
   saveCart();
 }

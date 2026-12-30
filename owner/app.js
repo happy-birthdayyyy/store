@@ -124,7 +124,7 @@ const views = {
   products: () => `<div class="top"><h1>Products</h1><div class="finish"><button class="btn alt" id="template">CSV template</button><button class="btn alt" id="import">Import CSV</button><button class="btn" data-edit="">Add product</button></div></div>
     <div class="card scroll"><table><tr><th>Name</th><th>Price</th><th>Stock</th><th>Finishes</th><th>On store</th><th></th></tr>${db.products.map(p => `<tr>
       <td>${p.images[0] ? `<img class="thumb" src="${esc(p.images[0])}" alt="">` : ''}<b>${esc(p.name)}</b><br><span class="muted">${esc(p.category)}</span></td><td>${money(p.price)}</td>
-      <td class="${p.stock <= 5 ? 'low' : ''}">${p.stock}</td><td>${p.colors.map(c => `<span class="dot" style="background:${esc(c.hex)}" title="${esc(c.name)}"></span>`).join('')}</td>
+      <td class="${p.stock <= 5 ? 'low' : ''}">${p.stock}</td><td>${p.options.map(o => `<span class="muted">${esc(o.name)}:</span> ${o.values.map(v => esc(v.name)).join(', ')}`).join('<br>') || '—'}</td>
       <td>${p.active ? 'Visible' : 'Hidden'}</td><td><button class="btn alt" data-edit="${esc(p.id)}">Edit</button></td></tr>`).join('')}</table></div>`,
   reviews() {
     const product = id => db.products.find(p => p.id === id)?.name || 'Deleted product';
@@ -236,7 +236,7 @@ function ask(question, yes, no = 'Keep it') {
 }
 
 function editor(p) {
-  const v = p || { name: '', category: 'Audio', price: '', compareAt: '', stock: 10, tagline: '', description: '', model: 'speaker', colors: [{ name: 'Graphite', hex: '#3a3d45' }], images: [], active: true, featured: false };
+  const v = p || { name: '', category: 'Audio', price: '', compareAt: '', stock: 10, tagline: '', description: '', model: 'speaker', options: [], images: [], active: true, featured: false };
   const images = [...v.images];
   const f = (n, l, extra = '') => `<label>${l}<input name="${n}" value="${esc(v[n])}" ${extra}></label>`;
   const d = modal(`<form class="form"><h2>${p ? 'Edit product' : 'Add product'}</h2>
@@ -246,7 +246,10 @@ function editor(p) {
     <div class="two"><label>Picture if no photo<select name="model">${MODELS.map(m => `<option ${m === v.model ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
     <label>Add photos (up to 6)<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" multiple></label></div>
     <div class="photos"></div>
-    <div><span class="muted">Finishes (leave a name empty to skip)</span>${[0, 1, 2, 3, 4].map(i => `<div class="finish"><input aria-label="Finish ${i + 1} name" data-fn placeholder="Finish name" value="${esc(v.colors[i]?.name || '')}"><input type="color" data-fc aria-label="Finish ${i + 1} colour" value="${esc(v.colors[i]?.hex || '#888888')}"></div>`).join('')}</div>
+    <fieldset class="options"><legend>Options buyers choose (optional)</legend>
+      <p class="muted">Colour, size, or anything else. Photos added to a choice are shown when the buyer picks it. Stock and price are the same for every choice.</p>
+      <div id="options"></div>
+      <div class="finish"><button type="button" class="btn alt small" data-new="Colour">+ Colour</button><button type="button" class="btn alt small" data-new="Size">+ Size</button><button type="button" class="btn alt small" data-new="">+ Other</button></div></fieldset>
     <label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}> Visible on store</label>
     <label class="check"><input type="checkbox" name="featured" ${v.featured ? 'checked' : ''}> Show first in listings</label>
     <p class="err" role="alert"></p>
@@ -266,11 +269,12 @@ function editor(p) {
     $('.err', d).textContent = '';
     for (const file of e.target.files) {
       if (images.length >= 6) { $('.err', d).textContent = 'Only 6 photos per product'; break; }
-      try { images.push(await shrink(file, 900)); } catch { $('.err', d).textContent = `${file.name} could not be read`; }
+      try { images.push(await shrink(file, 1400)); } catch { $('.err', d).textContent = `${file.name} could not be read`; }
     }
     e.target.value = ''; drawPhotos();
   };
   drawPhotos();
+  const options = optionEditor($('.options', d), v.options, $('.err', d));
   if (p) $('[data-del]', d).onclick = async () => {
     if (!await ask(`Delete ${p.name}? This cannot be undone.`, 'Delete product')) return;
     try { await api('products/' + p.id, 'DELETE'); d.close(); toast('Product deleted'); } catch (e) { toast(e.message); }
@@ -278,12 +282,77 @@ function editor(p) {
   $('form', d).onsubmit = async e => {
     e.preventDefault();
     const fd = e.target.elements;
-    const colors = $$('[data-fn]', d).map((n, i) => ({ name: n.value.trim(), hex: $$('[data-fc]', d)[i].value })).filter(c => c.name);
     const body = { name: fd.name.value, category: fd.category.value, price: fd.price.value, compareAt: fd.compareAt.value, stock: fd.stock.value,
-      tagline: fd.tagline.value, description: fd.description.value, model: fd.model.value, colors, images,
+      tagline: fd.tagline.value, description: fd.description.value, model: fd.model.value, options: options(), images,
       active: fd.active.checked, featured: fd.featured.checked };
     try { await api(p ? 'products/' + p.id : 'products', p ? 'PUT' : 'POST', body); d.close(); toast('Product saved'); }
     catch (err) { $('.err', d).textContent = err.message; }
+  };
+}
+
+// builds the option list inside the product form; returns a function that reads it back
+function optionEditor(box, start, err) {
+  const list = structuredClone(start);
+  const isColour = name => /^colou?r$/i.test(name.trim());
+  const draw = () => $('#options', box).innerHTML = list.map((o, i) => `<div class="option" data-o="${i}">
+    <div class="finish"><label>Option name<input data-name value="${esc(o.name)}" placeholder="e.g. Storage, Material" maxlength="30"></label><button type="button" class="btn danger small" data-drop>Remove option</button></div>
+    ${o.values.map((v, k) => `<div class="choice" data-v="${k}"><div class="finish"><input data-value value="${esc(v.name)}" aria-label="Choice name" maxlength="30">
+      <label class="check"><input type="checkbox" data-dot ${v.hex ? 'checked' : ''}> Colour dot</label><input type="color" data-hex aria-label="Dot colour" value="${esc(v.hex || '#888888')}">
+      <label class="btn alt small">Add photos<input type="file" data-files accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+      <button type="button" class="btn alt small" data-remove>Remove</button></div>
+      ${v.images.length ? `<div class="photos">${v.images.map((src, n) => `<figure><img src="${esc(src)}" alt=""><figcaption><button type="button" data-unphoto="${n}">Remove</button></figcaption></figure>`).join('')}</div>` : ''}</div>`).join('')}
+    <div class="finish"><input data-more placeholder="${isColour(o.name) ? 'e.g. Black, Blue, Red' : o.name === 'Size' ? 'e.g. S, M, L, XL' : 'Choices, separated by commas'}" aria-label="New choices"><button type="button" class="btn alt small" data-add>Add choices</button></div></div>`).join('');
+  const at = el => {
+    const o = el.closest('[data-o]'), v = el.closest('[data-v]');
+    return { i: Number(o?.dataset.o), option: list[o?.dataset.o], k: Number(v?.dataset.v), value: v && list[o.dataset.o].values[v.dataset.v] };
+  };
+  const known = { black: '#1a1a1a', white: '#ffffff', red: '#d32f2f', blue: '#1e5fd6', green: '#2e7d32', yellow: '#f9c80e', pink: '#e86aa6', grey: '#8a8f98', gray: '#8a8f98', brown: '#7a4a2b', gold: '#c9a54e', silver: '#c0c4cc', orange: '#f26a1b', purple: '#6a3fb5' };
+  const addChoices = input => {
+    const { option } = at(input);
+    for (const name of input.value.split(',').map(x => x.trim()).filter(Boolean))
+      if (!option.values.some(v => v.name.toLowerCase() === name.toLowerCase()))
+        option.values.push({ name: name.slice(0, 30), hex: isColour(option.name) ? known[name.toLowerCase()] || '#888888' : '', images: [] });
+    input.value = '';
+  };
+  box.oninput = e => {
+    const t = e.target, { option, value } = at(t);
+    if (t.matches('[data-name]')) option.name = t.value;
+    if (t.matches('[data-value]')) value.name = t.value;
+    if (t.matches('[data-hex]')) { value.hex = t.value; $('[data-dot]', t.closest('[data-v]')).checked = true; }
+    if (t.matches('[data-dot]')) value.hex = t.checked ? $('[data-hex]', t.closest('[data-v]')).value : '';
+  };
+  box.onchange = async e => {
+    if (!e.target.matches('[data-files]')) return;
+    const { value } = at(e.target);
+    err.textContent = '';
+    for (const file of [...e.target.files]) {
+      if (value.images.length >= 6) { err.textContent = 'Only 6 photos per choice'; break; }
+      try { value.images.push(await shrink(file, 1400)); } catch { err.textContent = `${file.name} could not be read`; }
+    }
+    draw();
+  };
+  box.onclick = e => {
+    const t = e.target;
+    if (t.dataset.new !== undefined) {
+      if (list.length >= 4) return err.textContent = 'Up to 4 options';
+      list.push({ name: t.dataset.new, values: [] });
+    } else if (t.matches('[data-drop]')) list.splice(at(t).i, 1);
+    else if (t.matches('[data-remove]')) at(t).option.values.splice(at(t).k, 1);
+    else if (t.matches('[data-unphoto]')) at(t).value.images.splice(Number(t.dataset.unphoto), 1);
+    else if (t.matches('[data-add]')) addChoices($('[data-more]', t.parentElement));
+    else return;
+    draw();
+  };
+  // Enter adds the choices instead of saving the whole product
+  box.onkeydown = e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    if (e.target.matches('[data-more]')) { addChoices(e.target); draw(); }
+  };
+  draw();
+  return () => {
+    $$('[data-more]', box).forEach(addChoices);        // typed but not yet added
+    return list.map(o => ({ name: o.name.trim(), values: o.values.filter(v => v.name.trim()) })).filter(o => o.values.length);
   };
 }
 
@@ -338,9 +407,9 @@ function bannerEditor(b) {
   };
 }
 
-const COLUMNS = ['name', 'category', 'price', 'old_price', 'stock', 'tagline', 'description', 'colors', 'image_urls', 'picture', 'featured', 'visible'];
+const COLUMNS = ['name', 'category', 'price', 'old_price', 'stock', 'tagline', 'description', 'colors', 'options', 'image_urls', 'picture', 'featured', 'visible'];
 function template() {
-  const example = ['Sample Kurta', 'Fashion', '799', '1299', '25', 'Cotton, regular fit', 'Soft cotton kurta, machine washable.', 'Blue:#2f6fb5|White:#eceae4', '', 'tshirt', 'no', 'yes'];
+  const example = ['Sample Kurta', 'Fashion', '799', '1299', '25', 'Cotton, regular fit', 'Soft cotton kurta, machine washable.', 'Blue:#2f6fb5|White:#eceae4', 'Size:S|M|L|XL', '', 'tshirt', 'no', 'yes'];
   const line = row => row.map(v => /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v).join(',');
   const a = Object.assign(document.createElement('a'), { download: 'products-template.csv',
     href: URL.createObjectURL(new Blob(['\ufeff' + line(COLUMNS) + '\r\n' + line(example) + '\r\n'], { type: 'text/csv' })) });
@@ -370,7 +439,7 @@ function parseCSV(text) {
 }
 function importer() {
   const d = modal(`<div class="form"><h2>Import products from CSV</h2>
-    <p class="muted">Columns: ${COLUMNS.join(', ')}. Only name and price are needed for a new product. A name that already exists updates that product. Separate several colours or image links with |.</p>
+    <p class="muted">Columns: ${COLUMNS.join(', ')}. Only name and price are needed for a new product. A name that already exists updates that product. Separate several colours or image links with |. Options are written like Size:S|M|L;Material:Cotton|Linen.</p>
     <label>CSV file (in Excel, save as "CSV UTF-8")<input type="file" accept=".csv,text/csv"></label>
     <p id="preview" role="status"></p><div class="finish"><button class="btn" data-go disabled>Import</button><button class="btn alt" data-x>Close</button></div></div>`);
   let rows = [];

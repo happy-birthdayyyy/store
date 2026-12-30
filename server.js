@@ -50,6 +50,13 @@ function keepImage(value) {
   return 'img/' + name;
 }
 for (const p of db.products) if (!p.images) { p.images = p.image ? [keepImage(p.image)] : []; delete p.image; }
+for (const p of db.products) if (!p.options) { p.options = fromColors(p.colors); delete p.colors; }
+// older products had a fixed list of colours; they become a "Colour" option
+function fromColors(colors) {
+  const list = (Array.isArray(colors) ? colors : []).filter(c => c?.name && c.name !== 'Standard');
+  return list.length ? [{ name: 'Colour', values: list.map(c => ({ name: c.name, hex: c.hex, images: [] })) }] : [];
+}
+const variantLabel = (p, pick) => p.options.map((o, i) => `${o.name}: ${pick[i]}`).join(', ');
 db.banners ??= [];
 db.reviews ??= [];
 for (const o of db.orders) o.history ??= [{ status: 'pending', at: o.createdAt }, ...(o.status === 'pending' ? [] : [{ status: o.status, at: null }])];
@@ -112,8 +119,13 @@ function priceCart(lines) {
     if (!qty) throw new HttpError(400, 'Quantity must be at least 1');
     wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
     if (wanted.get(p.id) > p.stock) throw new HttpError(409, p.stock ? `Only ${p.stock} of ${p.name} left` : `${p.name} is sold out`);
-    const color = p.colors.find(x => x.name === i.color) || p.colors[0];
-    return { id: p.id, name: p.name, color: color.name, price: p.price, qty };
+    const pick = p.options.map((o, n) => {
+      const value = o.values.find(v => v.name === i.pick?.[n]);
+      if (!value) throw new HttpError(409, `Choose ${o.name} for ${p.name} again: remove it from your cart and add it once more`);
+      return value.name;
+    });
+    // "color" holds the whole chosen variant, e.g. "Colour: Black, Size: M"
+    return { id: p.id, name: p.name, color: variantLabel(p, pick), price: p.price, qty };
   });
   const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
   const shipping = subtotal >= db.settings.freeShippingOver ? 0 : db.settings.shippingFee;
@@ -145,7 +157,7 @@ function ownOrder(id, phone) {
 
 /* ---------- public API ---------- */
 const publicProduct = p => ({ id: p.id, name: p.name, category: p.category, price: p.price, compareAt: p.compareAt,
-  tagline: p.tagline, description: p.description, model: p.model, colors: p.colors, images: p.images,
+  tagline: p.tagline, description: p.description, model: p.model, options: p.options, images: p.images,
   stock: p.stock, featured: p.featured, rating: rating(p.id) });
 
 async function storeApi(req, res, url) {
@@ -251,15 +263,32 @@ function track(o, b) {
   o.updatedAt = Date.now();
 }
 
+function cleanOptions(list) {
+  if (!Array.isArray(list)) return [];
+  if (list.length > 4) throw new HttpError(400, 'A product can have up to 4 options');
+  const seen = new Set(), unique = (set, name, what) => {
+    if (set.has(name.toLowerCase())) throw new HttpError(400, `${what} "${name}" is listed twice`);
+    set.add(name.toLowerCase());
+  };
+  return list.map(o => {
+    const name = text(o?.name, 30, 'Option name'), values = new Set();
+    unique(seen, name, 'Option');
+    if (!Array.isArray(o.values) || !o.values.length || o.values.length > 20) throw new HttpError(400, `${name} needs 1 to 20 choices`);
+    return { name, values: o.values.map(v => {
+      const value = text(v?.name, 30, `${name} choice`);
+      unique(values, value, name);
+      if (v.images?.length > 6) throw new HttpError(400, `${value} can have up to 6 pictures`);
+      return { name: value, hex: /^#[0-9a-f]{6}$/i.test(v.hex) ? v.hex : '', images: (Array.isArray(v.images) ? v.images : []).map(keepImage) };
+    }) };
+  });
+}
 function cleanProduct(b) {
-  const colors = (Array.isArray(b.colors) ? b.colors : []).slice(0, 5)
-    .filter(c => /^#[0-9a-f]{6}$/i.test(c.hex)).map(c => ({ name: text(c.name, 30, 'Finish name'), hex: c.hex }));
-  if (!colors.length) throw new HttpError(400, 'Add at least one finish colour');
-  if (Array.isArray(b.images) && b.images.length > 6) throw new HttpError(400, 'A product can have up to 6 pictures');
+  if (Array.isArray(b.images) && b.images.length > 6) throw new HttpError(400, 'A product can have up to 6 main pictures');
   return { name: text(b.name, 60, 'Name'), category: text(b.category, 30, 'Category'),
     price: num(b.price, 'Price'), compareAt: num(b.compareAt || 0, 'Old price'), stock: num(b.stock, 'Stock', 1e5),
     tagline: text(b.tagline, 100, 'Tagline', false), description: text(b.description, 700, 'Description', false),
-    model: MODELS.includes(b.model) ? b.model : 'speaker', colors,
+    model: MODELS.includes(b.model) ? b.model : 'speaker',
+    options: cleanOptions(b.options ?? fromColors(b.colors)),
     featured: !!b.featured, active: !!b.active,
     images: (Array.isArray(b.images) ? b.images : []).map(keepImage) };
 }
@@ -283,16 +312,26 @@ function importRows(rows) {
       const has = k => String(r?.[k] ?? '').trim() !== '';
       const old = db.products.find(p => p.name.toLowerCase() === String(r?.name ?? '').trim().toLowerCase());
       const base = old || { category: '', price: '', compareAt: 0, stock: 0, tagline: '', description: '', model: 'bag',
-        colors: [{ name: 'Standard', hex: '#8a93a6' }], images: [], featured: false, active: true };
+        options: [], images: [], featured: false, active: true };
       const next = { ...base };
       for (const [col, key] of [['name', 'name'], ['category', 'category'], ['price', 'price'], ['old_price', 'compareAt'],
         ['stock', 'stock'], ['tagline', 'tagline'], ['description', 'description'], ['picture', 'model']])
         if (has(col)) next[key] = String(r[col]).trim();
       for (const k of ['price', 'compareAt', 'stock']) if (typeof next[k] === 'string') next[k] = next[k].replace(/[₹,\s]/g, '');
       if (next.price === '') throw new HttpError(400, 'Price is required');
-      if (has('colors')) next.colors = String(r.colors).split('|').filter(x => x.trim()).map(x => {
-        const [name, hex] = x.split(':'); return { name: name.trim(), hex: (hex || '#8a93a6').trim() };
+      const split = v => String(v).split('|').map(x => x.trim()).filter(Boolean);
+      // pictures already added to a choice are kept when its name stays the same
+      const choice = (option, name, hex) => {
+        const was = base.options.find(o => o.name.toLowerCase() === option.toLowerCase())?.values.find(v => v.name.toLowerCase() === name.toLowerCase());
+        return { name, hex: hex || was?.hex || '', images: was?.images || [] };
+      };
+      let colour = next.options.filter(o => /^colou?r$/i.test(o.name)), others = next.options.filter(o => !/^colou?r$/i.test(o.name));
+      if (has('colors')) colour = [{ name: 'Colour', values: split(r.colors).map(x => { const [n, hex] = x.split(':'); return choice('Colour', n.trim(), (hex || '').trim()); }) }];
+      if (has('options')) others = String(r.options).split(';').filter(x => x.trim()).map(x => {
+        const [name, ...rest] = x.split(':');
+        return { name: name.trim(), values: split(rest.join(':')).map(v => choice(name.trim(), v)) };
       });
+      next.options = [...colour, ...others];
       if (has('image_urls')) next.images = String(r.image_urls).split('|').map(x => x.trim()).filter(Boolean);
       if (has('featured')) next.featured = yes(r.featured);
       if (has('visible')) next.active = yes(r.visible);
@@ -318,7 +357,8 @@ function backup(kind) {
   if (kind === 'orders') return { ...file, orders: db.orders };
   file.reviews = db.reviews;
   const shop = { ...file, settings: db.settings,
-    products: db.products.map(p => ({ ...p, images: p.images.map(inline).filter(Boolean) })),
+    products: db.products.map(p => ({ ...p, images: p.images.map(inline).filter(Boolean),
+      options: p.options.map(o => ({ ...o, values: o.values.map(v => ({ ...v, images: v.images.map(inline).filter(Boolean) })) })) })),
     banners: db.banners.map(b => ({ ...b, image: b.image ? inline(b.image) : '' })) };
   return kind === 'full' ? { ...shop, orders: db.orders } : shop;
 }
@@ -329,7 +369,7 @@ function cleanOrder(o) {
   if (!Array.isArray(o.items) || !o.items.length) throw new HttpError(400, 'Order has no items');
   return { id: o.id, createdAt: num(o.createdAt, 'Date', 1e14), status: o.status, reason: s(o.reason),
     customer: Object.fromEntries(['name', 'phone', 'email', 'address', 'city', 'pin'].map(k => [k, s(c[k])])),
-    items: o.items.slice(0, 30).map(i => ({ id: s(i.id, 40), name: s(i.name, 60), color: s(i.color, 30), price: num(i.price, 'Price'), qty: num(i.qty, 'Quantity', 20) })),
+    items: o.items.slice(0, 30).map(i => ({ id: s(i.id, 40), name: s(i.name, 60), color: s(i.color, 200), price: num(i.price, 'Price'), qty: num(i.qty, 'Quantity', 20) })),
     subtotal: num(o.subtotal, 'Subtotal'), shipping: num(o.shipping, 'Delivery'), total: num(o.total, 'Total'),
     payment: s(o.payment, 30), utr: s(o.utr, 30),
     eta: isDate(o.eta) ? o.eta : '', courier: s(o.courier, 40), trackingId: s(o.trackingId, 40), location: s(o.location, 80),
@@ -438,7 +478,7 @@ async function ownerApi(req, res, url) {
   }
 
   if (url === '/api/products' && req.method === 'POST') {
-    const p = { id: 'p-' + crypto.randomBytes(5).toString('hex'), ...cleanProduct(await readBody(req)) };
+    const p = { id: 'p-' + crypto.randomBytes(5).toString('hex'), ...cleanProduct(await readBody(req, 30e6)) };
     db.products.push(p); save(); broadcast('catalog');
     return json(res, 201, p);
   }
@@ -446,7 +486,7 @@ async function ownerApi(req, res, url) {
   if (m) {
     const i = db.products.findIndex(p => p.id === m[1]);
     if (i < 0) throw new HttpError(404, 'Product not found');
-    if (req.method === 'PUT') db.products[i] = { id: m[1], ...cleanProduct(await readBody(req)) };
+    if (req.method === 'PUT') db.products[i] = { id: m[1], ...cleanProduct(await readBody(req, 30e6)) };
     else if (req.method === 'DELETE') db.products.splice(i, 1);
     else throw new HttpError(405, 'Not allowed');
     save(); broadcast('catalog'); return json(res, 200, { ok: true });
@@ -527,7 +567,8 @@ function sharePage(req, res, id) {
   if (!p) { res.writeHead(302, { Location: '../' }); return res.end(); }
   const h = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const origin = `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`;
-  const image = p.images[0] && (p.images[0].startsWith('img/') ? `${origin}/${p.images[0]}` : p.images[0]);
+  const first = p.images[0] || p.options.flatMap(o => o.values).find(v => v.images.length)?.images[0];
+  const image = first && (first.startsWith('img/') ? `${origin}/${first}` : first);
   const title = `${p.name} - ₹${p.price.toLocaleString('en-IN')}`;
   const about = `${p.tagline || p.category} | ${db.settings.storeName}`;
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
