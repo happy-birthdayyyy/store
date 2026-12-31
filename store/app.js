@@ -508,3 +508,6 @@ try {
   await load(); route();
   new EventSource('api/events').onmessage = refresh;
 } catch { view.innerHTML = '<p class="panel">The store could not load. Refresh the page to try again.</p>'; }
+
+// lets phones install the store as an app
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -549,7 +549,7 @@ function sse(req, res, group) {
   req.on('close', () => listeners[group].delete(res));
 }
 const IMAGES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
 function serve(res, root, url) {
   const file = path.join(root, url.endsWith('/') ? url + 'index.html' : url);
   if (!file.startsWith(root + path.sep) || !TYPES[path.extname(file)]) throw new HttpError(404, 'Not found');
@@ -560,6 +560,21 @@ function serve(res, root, url) {
   });
 }
 const DIR = n => path.join(__dirname, n);
+
+function appManifest(res) {
+  const name = db.settings.storeName;
+  res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' });
+  res.end(JSON.stringify({ id: '/', name, short_name: name.slice(0, 12), description: `Shop online at ${name}`,
+    start_url: './', scope: './', display: 'standalone', orientation: 'portrait', background_color: '#ffffff', theme_color: '#1f5fd4',
+    categories: ['shopping'],
+    icons: [192, 512].flatMap(n => ['any', 'maskable'].map(purpose => ({ src: `icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) }));
+}
+function assetLinks(res) {
+  fs.readFile(path.join(__dirname, 'assetlinks.json'), (err, data) => {
+    res.writeHead(err ? 404 : 200, { 'Content-Type': err ? 'text/plain' : 'application/json' });
+    res.end(err ? 'Not found' : data);
+  });
+}
 
 /* a shared product link: chat apps read the name, price and photo, people are sent on to the product */
 function sharePage(req, res, id) {
@@ -604,6 +619,9 @@ function app(kind) {
       }
       const shared = site === 'store' && /^\/p\/([\w-]+)$/.exec(url);
       if (shared) return sharePage(req, res, shared[1]);
+      if (site === 'store' && url === '/manifest.webmanifest') return appManifest(res);
+      // proves to Android that the app and this website belong together; the file comes with the APK download
+      if (site === 'store' && url === '/.well-known/assetlinks.json') return assetLinks(res);
       serve(res, DIR(site), url);
     } catch (e) {
       if (!e.status) console.error(e);
